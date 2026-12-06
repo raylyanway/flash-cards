@@ -1357,14 +1357,20 @@ export function LibraryList() {
                             sx={{
                               flex: 1,
                               minWidth: 0,
-                              display: "grid",
-                              gridTemplateColumns: "minmax(0, 1fr) auto",
+                              display: "flex",
+                              flexWrap: "wrap",
                               alignItems: "center",
-                              gap: 1,
+                              columnGap: 1,
+                              rowGap: 0,
                             }}
                           >
                             <Typography
-                              sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
+                              sx={{
+                                flex: "1 0 auto",
+                                maxWidth: "100%",
+                                fontWeight: 700,
+                                overflowWrap: "anywhere",
+                              }}
                             >
                               {option.label}
                             </Typography>
