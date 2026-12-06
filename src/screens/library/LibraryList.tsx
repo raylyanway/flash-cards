@@ -139,7 +139,9 @@ export function LibraryList() {
   >({});
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
-  const [isResetDialogOpen, setIsResetDialogOpen] = React.useState(false);
+  const [pendingProgressStage, setPendingProgressStage] = React.useState<
+    number | null
+  >(null);
   const [isCreateGroupOpen, setIsCreateGroupOpen] = React.useState(false);
   const [groupName, setGroupName] = React.useState("");
   const [groupError, setGroupError] = React.useState<string | null>(null);
@@ -338,7 +340,7 @@ export function LibraryList() {
   const updateSelectedProgress = async (stage: number) => {
     if (selectedRows.length === 0 || isUpdatingSelection) return;
     const isMastering = stage === MASTERED_STAGE;
-    setIsResetDialogOpen(false);
+    setPendingProgressStage(null);
     setError(null);
     setMessage(null);
     setIsUpdatingSelection(true);
@@ -747,7 +749,7 @@ export function LibraryList() {
                   borderRadius: 1,
                 }}
                 disabled={isImporting || isUpdatingSelection}
-                onClick={() => setIsResetDialogOpen(true)}
+                onClick={() => setPendingProgressStage(0)}
               >
                 <RestartAltRounded fontSize="small" />
               </IconButton>
@@ -762,7 +764,7 @@ export function LibraryList() {
                   borderRadius: 1,
                 }}
                 disabled={isImporting || isUpdatingSelection}
-                onClick={() => void updateSelectedProgress(MASTERED_STAGE)}
+                onClick={() => setPendingProgressStage(MASTERED_STAGE)}
               >
                 <TaskAltRounded fontSize="small" />
               </IconButton>
@@ -970,15 +972,15 @@ export function LibraryList() {
       </Dialog>
 
       <Dialog
-        open={isResetDialogOpen}
-        onClose={() => setIsResetDialogOpen(false)}
-        aria-labelledby="reset-progress-title"
-        aria-describedby="reset-progress-description"
+        open={pendingProgressStage !== null}
+        onClose={() => setPendingProgressStage(null)}
+        aria-labelledby="update-progress-title"
+        aria-describedby="update-progress-description"
         maxWidth="xs"
         fullWidth
         slotProps={{ paper: { sx: { borderRadius: 2 } } }}
       >
-        <DialogTitle id="reset-progress-title" sx={{ pt: 3, pb: 1 }}>
+        <DialogTitle id="update-progress-title" sx={{ pt: 3, pb: 1 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
             <Box
               sx={{
@@ -992,28 +994,41 @@ export function LibraryList() {
                 flexShrink: 0,
               }}
             >
-              <RestartAltRounded />
+              {pendingProgressStage === MASTERED_STAGE ? (
+                <TaskAltRounded />
+              ) : (
+                <RestartAltRounded />
+              )}
             </Box>
             <Typography component="span" variant="h6" sx={{ fontWeight: 700 }}>
-              Reset progress?
+              {pendingProgressStage === MASTERED_STAGE
+                ? "Mark as mastered?"
+                : "Reset progress?"}
             </Typography>
           </Stack>
         </DialogTitle>
         <DialogContent>
-          <Typography id="reset-progress-description" color="text.secondary">
-            Reset progress for {selectedRows.length} selected card
-            {selectedRows.length === 1 ? "" : "s"}.
+          <Typography id="update-progress-description" color="text.secondary">
+            {pendingProgressStage === MASTERED_STAGE
+              ? `Mark ${selectedRows.length} selected card${selectedRows.length === 1 ? "" : "s"} as mastered.`
+              : `Reset progress for ${selectedRows.length} selected card${selectedRows.length === 1 ? "" : "s"}.`}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
-          <Button autoFocus onClick={() => setIsResetDialogOpen(false)}>
+          <Button autoFocus onClick={() => setPendingProgressStage(null)}>
             Cancel
           </Button>
           <Button
             variant="contained"
-            onClick={() => void updateSelectedProgress(0)}
+            onClick={() => {
+              if (pendingProgressStage !== null) {
+                void updateSelectedProgress(pendingProgressStage);
+              }
+            }}
           >
-            Reset progress
+            {pendingProgressStage === MASTERED_STAGE
+              ? "Mark as mastered"
+              : "Reset progress"}
           </Button>
         </DialogActions>
       </Dialog>
