@@ -158,6 +158,7 @@ export function LibraryList() {
   const [isUpdatingSelection, setIsUpdatingSelection] = React.useState(false);
   const [selectedGroup, setSelectedGroup] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
+  const [groupSearch, setGroupSearch] = React.useState("");
   const [sortOrder, setSortOrder] = React.useState<SortOrder>("default");
   const sortIndex = SORT_OPTIONS.findIndex(
     (option) => option.value === sortOrder,
@@ -201,6 +202,11 @@ export function LibraryList() {
     }
     return matches;
   }, [rows, search, selectedGroup, sortOrder]);
+  const filteredGroups = contentOptions.filter((option) =>
+    option.label
+      .toLocaleLowerCase()
+      .includes(groupSearch.trim().toLocaleLowerCase()),
+  );
   const selectedGroupOption = contentOptions.find(
     (option) => option.key === selectedGroup,
   );
@@ -664,46 +670,52 @@ export function LibraryList() {
             {selectedGroupOption?.label ?? "Groups"}
           </Typography>
         </Stack>
-        {selectedGroup !== null && (
-          <TextField
-            size="small"
-            label="Search cards"
-            placeholder="Text or answer"
-            value={search}
-            onChange={(event) => {
+        <TextField
+          size="small"
+          label={selectedGroup === null ? "Search groups" : "Search cards"}
+          placeholder={selectedGroup === null ? "Group name" : "Text or answer"}
+          value={selectedGroup === null ? groupSearch : search}
+          onChange={(event) => {
+            if (selectedGroup === null) {
+              setGroupSearch(event.target.value);
+            } else {
               setSearch(event.target.value);
               setSelectedRowKeys(new Set());
-            }}
-            sx={{
-              width: { xs: "100%", sm: "auto" },
-              flex: { sm: "1 1 220px" },
-              minWidth: { xs: 0, sm: 200 },
-            }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchRounded fontSize="small" />
-                  </InputAdornment>
-                ),
-                endAdornment: search && (
-                  <InputAdornment position="end">
-                    <IconButton
-                      aria-label="Clear search"
-                      size="small"
-                      onClick={() => {
+            }
+          }}
+          sx={{
+            width: { xs: "100%", sm: "auto" },
+            flex: { sm: "1 1 220px" },
+            minWidth: { xs: 0, sm: 200 },
+          }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchRounded fontSize="small" />
+                </InputAdornment>
+              ),
+              endAdornment: (selectedGroup === null ? groupSearch : search) && (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="Clear search"
+                    size="small"
+                    onClick={() => {
+                      if (selectedGroup === null) {
+                        setGroupSearch("");
+                      } else {
                         setSearch("");
                         setSelectedRowKeys(new Set());
-                      }}
-                    >
-                      <CloseRounded fontSize="small" />
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-        )}
+                      }
+                    }}
+                  >
+                    <CloseRounded fontSize="small" />
+                  </IconButton>
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
         <Stack
           direction="row"
           spacing={1}
@@ -1219,83 +1231,87 @@ export function LibraryList() {
           <CircularProgress aria-label="Loading library" />
         </Box>
       ) : selectedGroup === null ? (
-        <List aria-label="Library groups" disablePadding>
-          {[true, false].map((builtIn) => {
-            const groups = contentOptions.filter(
-              (option) =>
-                DEFAULT_CONTENT.some(
-                  (content) => content.key === option.key,
-                ) === builtIn,
-            );
-            if (groups.length === 0) return null;
-            return (
-              <React.Fragment key={builtIn ? "built-in" : "imported"}>
-                <ListItem sx={{ px: 1.5, pt: 1.5, pb: 0.5 }}>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontWeight: 700 }}
-                  >
-                    {builtIn ? "Built-in" : "Imported"}
-                  </Typography>
-                </ListItem>
-                {groups.map((option) => {
-                  const storedCount = rows.filter(
-                    (row) => row.content.group === option.key,
-                  ).length;
-                  const count = builtIn
-                    ? storedCount || builtInCounts[option.key]
-                    : storedCount;
-                  return (
-                    <React.Fragment key={option.key}>
-                      <ListItemButton
-                        component="button"
-                        type="button"
-                        onClick={() => void openGroup(option.key)}
-                        sx={{
-                          width: "100%",
-                          minHeight: 48,
-                          px: 1.5,
-                          py: 1,
-                          gap: 1.5,
-                        }}
-                      >
-                        <FolderOutlined color="primary" fontSize="small" />
-                        <Box
+        filteredGroups.length === 0 && groupSearch.trim() ? (
+          <Typography sx={{ p: 2 }}>No groups match your search.</Typography>
+        ) : (
+          <List aria-label="Library groups" disablePadding>
+            {[true, false].map((builtIn) => {
+              const groups = filteredGroups.filter(
+                (option) =>
+                  DEFAULT_CONTENT.some(
+                    (content) => content.key === option.key,
+                  ) === builtIn,
+              );
+              if (groups.length === 0) return null;
+              return (
+                <React.Fragment key={builtIn ? "built-in" : "imported"}>
+                  <ListItem sx={{ px: 1.5, pt: 1.5, pb: 0.5 }}>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ fontWeight: 700 }}
+                    >
+                      {builtIn ? "Built-in" : "Imported"}
+                    </Typography>
+                  </ListItem>
+                  {groups.map((option) => {
+                    const storedCount = rows.filter(
+                      (row) => row.content.group === option.key,
+                    ).length;
+                    const count = builtIn
+                      ? storedCount || builtInCounts[option.key]
+                      : storedCount;
+                    return (
+                      <React.Fragment key={option.key}>
+                        <ListItemButton
+                          component="button"
+                          type="button"
+                          onClick={() => void openGroup(option.key)}
                           sx={{
-                            flex: 1,
-                            minWidth: 0,
-                            display: "grid",
-                            gridTemplateColumns: "minmax(0, 1fr) auto",
-                            alignItems: "center",
-                            gap: 1,
+                            width: "100%",
+                            minHeight: 48,
+                            px: 1.5,
+                            py: 1,
+                            gap: 1.5,
                           }}
                         >
-                          <Typography
-                            sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
+                          <FolderOutlined color="primary" fontSize="small" />
+                          <Box
+                            sx={{
+                              flex: 1,
+                              minWidth: 0,
+                              display: "grid",
+                              gridTemplateColumns: "minmax(0, 1fr) auto",
+                              alignItems: "center",
+                              gap: 1,
+                            }}
                           >
-                            {option.label}
-                          </Typography>
-                          {count !== undefined && (
                             <Typography
-                              variant="body2"
-                              color="text.secondary"
-                              sx={{ whiteSpace: "nowrap" }}
+                              sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
                             >
-                              {count} card{count === 1 ? "" : "s"}
+                              {option.label}
                             </Typography>
-                          )}
-                        </Box>
-                        <ChevronRightRounded color="action" />
-                      </ListItemButton>
-                      <Divider component="li" />
-                    </React.Fragment>
-                  );
-                })}
-              </React.Fragment>
-            );
-          })}
-        </List>
+                            {count !== undefined && (
+                              <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{ whiteSpace: "nowrap" }}
+                              >
+                                {count} card{count === 1 ? "" : "s"}
+                              </Typography>
+                            )}
+                          </Box>
+                          <ChevronRightRounded color="action" />
+                        </ListItemButton>
+                        <Divider component="li" />
+                      </React.Fragment>
+                    );
+                  })}
+                </React.Fragment>
+              );
+            })}
+          </List>
+        )
       ) : rows.length === 0 ? (
         <Typography sx={{ p: 2 }}>
           No library rows yet. Import a CSV file to add content.
