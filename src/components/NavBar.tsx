@@ -77,98 +77,115 @@ export function NavBar() {
       }}
     >
       <Container maxWidth="md">
-        <StyledToolbar variant="dense" disableGutters>
-          <Box
-            sx={{
-              flexGrow: 1,
-              display: "flex",
-              alignItems: "center",
-              columnGap: 5,
-            }}
-          >
-            <Typography
-              variant="h6"
-              component="div"
-              sx={{ display: { xs: "none", md: "block" } }}
-            >
-              Flash&nbsp;Cards
-            </Typography>
-            <Typography
-              variant="h6"
-              component="div"
-              sx={{ display: { xs: "block", md: "none" } }}
-            >
-              {activeLabel}
-            </Typography>
-            <Box sx={{ display: { xs: "none", md: "flex", columnGap: 16 } }}>
-              {NAV_ITEMS.map(({ label, path }) => {
-                const isSelected = isNavItemSelected(pathname, path);
-
-                return (
-                  <Button
-                    key={label}
-                    sx={{
-                      borderBottom: isSelected ? 1 : 0,
-                      borderColor: "primary.main",
-                    }}
-                    color={isSelected ? "primary" : "inherit"}
-                    variant="text"
-                    onClick={handleClick(path)}
-                  >
-                    {label}
-                  </Button>
-                );
-              })}
-            </Box>
-          </Box>
-          <Box
-            sx={{
-              display: { xs: "flex", md: "none" },
-              columnGap: 1,
-              alignItems: "center",
-            }}
-          >
-            <IconButton aria-label="Menu button" onClick={toggleDrawer(true)}>
-              <MenuIcon />
-            </IconButton>
-            <Drawer
-              anchor="top"
-              open={open}
-              onClose={toggleDrawer(false)}
-              slotProps={{
-                paper: {
-                  sx: {
-                    top: "var(--template-frame-height, 0px)",
-                  },
-                },
+        <Box
+          sx={{
+            position: "relative",
+            "&::before": {
+              content: '""',
+              position: "absolute",
+              top: (theme) => theme.spacing(-2),
+              bottom: "50%",
+              left: 0,
+              width: "100%",
+              background: (theme) =>
+                `linear-gradient(to bottom, ${alpha(theme.palette.background.default, 0.8)}, transparent)`,
+              pointerEvents: "none",
+            },
+          }}
+        >
+          <StyledToolbar variant="dense" disableGutters>
+            <Box
+              sx={{
+                flexGrow: 1,
+                display: "flex",
+                alignItems: "center",
+                columnGap: 5,
               }}
             >
-              <Box sx={{ p: 2, backgroundColor: "background.default" }}>
-                <Box
-                  sx={{
-                    display: "flex",
-                    justifyContent: "flex-end",
-                  }}
-                >
-                  <IconButton onClick={toggleDrawer(false)}>
-                    <CloseRoundedIcon />
-                  </IconButton>
-                </Box>
-                <MenuList>
-                  {NAV_ITEMS.map(({ label, path }) => (
-                    <MenuItem
+              <Typography
+                variant="h6"
+                component="div"
+                sx={{ display: { xs: "none", md: "block" } }}
+              >
+                Flash&nbsp;Cards
+              </Typography>
+              <Typography
+                variant="h6"
+                component="div"
+                sx={{ display: { xs: "block", md: "none" } }}
+              >
+                {activeLabel}
+              </Typography>
+              <Box sx={{ display: { xs: "none", md: "flex", columnGap: 16 } }}>
+                {NAV_ITEMS.map(({ label, path }) => {
+                  const isSelected = isNavItemSelected(pathname, path);
+
+                  return (
+                    <Button
                       key={label}
-                      selected={isNavItemSelected(pathname, path)}
+                      sx={{
+                        borderBottom: isSelected ? 1 : 0,
+                        borderColor: "primary.main",
+                      }}
+                      color={isSelected ? "primary" : "inherit"}
+                      variant="text"
                       onClick={handleClick(path)}
                     >
                       {label}
-                    </MenuItem>
-                  ))}
-                </MenuList>
+                    </Button>
+                  );
+                })}
               </Box>
-            </Drawer>
-          </Box>
-        </StyledToolbar>
+            </Box>
+            <Box
+              sx={{
+                display: { xs: "flex", md: "none" },
+                columnGap: 1,
+                alignItems: "center",
+              }}
+            >
+              <IconButton aria-label="Menu button" onClick={toggleDrawer(true)}>
+                <MenuIcon />
+              </IconButton>
+              <Drawer
+                anchor="top"
+                open={open}
+                onClose={toggleDrawer(false)}
+                slotProps={{
+                  paper: {
+                    sx: {
+                      top: "var(--template-frame-height, 0px)",
+                    },
+                  },
+                }}
+              >
+                <Box sx={{ p: 2, backgroundColor: "background.default" }}>
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "flex-end",
+                    }}
+                  >
+                    <IconButton onClick={toggleDrawer(false)}>
+                      <CloseRoundedIcon />
+                    </IconButton>
+                  </Box>
+                  <MenuList>
+                    {NAV_ITEMS.map(({ label, path }) => (
+                      <MenuItem
+                        key={label}
+                        selected={isNavItemSelected(pathname, path)}
+                        onClick={handleClick(path)}
+                      >
+                        {label}
+                      </MenuItem>
+                    ))}
+                  </MenuList>
+                </Box>
+              </Drawer>
+            </Box>
+          </StyledToolbar>
+        </Box>
       </Container>
     </AppBar>
   );
