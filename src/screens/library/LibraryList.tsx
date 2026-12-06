@@ -12,7 +12,9 @@ import {
   RestartAltRounded,
   SearchRounded,
   SortRounded,
+  StopRounded,
   TaskAltRounded,
+  VolumeUpRounded,
 } from "@mui/icons-material";
 import { TextField, useMediaQuery } from "@mui/material";
 import Alert from "@mui/material/Alert";
@@ -53,6 +55,7 @@ import {
   downloadCsv,
   parseLibraryCsv,
 } from "../../utils/csv";
+import { speakWord } from "../../utils/speech";
 
 type SortOrder = "default" | "text-asc" | "text-desc" | "stage";
 
@@ -133,6 +136,8 @@ export function LibraryList() {
   );
 
   const importInputRef = React.useRef<HTMLInputElement | null>(null);
+  const speechIdRef = React.useRef(0);
+  const speakingRowRef = React.useRef<string | null>(null);
   const [rows, setRows] = React.useState<LibraryRow[]>([]);
   const [builtInCounts, setBuiltInCounts] = React.useState<
     Record<string, number>
@@ -157,6 +162,7 @@ export function LibraryList() {
   const [isImporting, setIsImporting] = React.useState(false);
   const [isUpdatingSelection, setIsUpdatingSelection] = React.useState(false);
   const [selectedGroup, setSelectedGroup] = React.useState<string | null>(null);
+  const [speakingRow, setSpeakingRow] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
   const [groupSearch, setGroupSearch] = React.useState("");
   const [sortOrder, setSortOrder] = React.useState<SortOrder>("default");
@@ -224,8 +230,38 @@ export function LibraryList() {
     filteredRows.length > 0 && selectedFilteredCount === filteredRows.length;
   const removableRows = selectedRows.filter((row) => !row.isBuiltIn);
 
+  React.useEffect(() => {
+    return () => {
+      speechIdRef.current += 1;
+      if (speakingRowRef.current !== null && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      speakingRowRef.current = null;
+    };
+  }, [selectedGroup]);
+
+  const togglePronunciation = (row: LibraryRow) => {
+    const rowKey = getRowKey(row);
+    const speechId = ++speechIdRef.current;
+    if (speakingRowRef.current === rowKey) {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      speakingRowRef.current = null;
+      setSpeakingRow(null);
+      return;
+    }
+    speakingRowRef.current = rowKey;
+    setSpeakingRow(rowKey);
+    speakWord(row.content.text, () => {
+      if (speechId === speechIdRef.current) {
+        speakingRowRef.current = null;
+        setSpeakingRow(null);
+      }
+    });
+  };
+
   const openGroup = async (group: string) => {
     setSelectedGroup(group);
+    setSpeakingRow(null);
     setSearch("");
     setSelectedRowKeys(new Set());
     setError(null);
@@ -563,6 +599,7 @@ export function LibraryList() {
         !options.some((option) => option.key === selectedGroup)
       ) {
         setSelectedGroup(null);
+        setSpeakingRow(null);
         setSearch("");
       }
       setSelectedRowKeys(new Set());
@@ -653,6 +690,7 @@ export function LibraryList() {
               disabled={isLoading || isImporting || isUpdatingSelection}
               onClick={() => {
                 setSelectedGroup(null);
+                setSpeakingRow(null);
                 setSearch("");
                 setSelectedRowKeys(new Set());
                 setError(null);
@@ -1374,73 +1412,84 @@ export function LibraryList() {
             const answers = formatValue(row.content.answers);
             const extraDetails = formatExtraDetails(row);
             const isSelected = selectedRowKeys.has(getRowKey(row));
+            const isSpeaking = speakingRow === getRowKey(row);
 
             return (
               <React.Fragment key={`${row.content.group}:${row.content.text}`}>
-                <ListItemButton
-                  component="button"
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isSelected}
-                  aria-label={`Select ${row.content.text}`}
-                  selected={isSelected}
-                  onClick={() => toggleRowSelection(row, !isSelected)}
-                  sx={(theme) => ({
-                    display: "grid",
-                    gridTemplateColumns: "minmax(0, 1fr) auto",
-                    alignItems: "center",
-                    px: { xs: 1, sm: 1.5 },
-                    py: 1,
-                    columnGap: 2,
-                    rowGap: 0.5,
-                    width: "100%",
-                    borderLeft: "3px solid",
-                    borderColor: isSelected ? "primary.main" : "transparent",
-                    "&.Mui-selected": { bgcolor: "action.selected" },
-                    "&.Mui-selected:hover": {
-                      bgcolor: theme.palette.action.hover,
-                    },
-                  })}
-                >
-                  <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-                    <Typography
-                      component="div"
-                      variant="subtitle1"
-                      sx={{
-                        fontWeight: 700,
-                        lineHeight: 1.3,
-                        overflowWrap: "anywhere",
-                      }}
-                    >
-                      {row.content.text}
-                    </Typography>
-                    {answers && (
+                <ListItem disablePadding>
+                  <ListItemButton
+                    component="button"
+                    type="button"
+                    role="checkbox"
+                    aria-checked={isSelected}
+                    aria-label={`Select ${row.content.text}`}
+                    selected={isSelected}
+                    onClick={() => toggleRowSelection(row, !isSelected)}
+                    sx={(theme) => ({
+                      display: "grid",
+                      gridTemplateColumns: "minmax(0, 1fr) auto",
+                      alignItems: "center",
+                      px: { xs: 1, sm: 1.5 },
+                      py: 1,
+                      columnGap: 2,
+                      rowGap: 0.5,
+                      width: "100%",
+                      borderLeft: "3px solid",
+                      borderColor: isSelected ? "primary.main" : "transparent",
+                      "&.Mui-selected": { bgcolor: "action.selected" },
+                      "&.Mui-selected:hover": {
+                        bgcolor: theme.palette.action.hover,
+                      },
+                    })}
+                  >
+                    <Stack spacing={0.25} sx={{ minWidth: 0 }}>
                       <Typography
                         component="div"
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ overflowWrap: "anywhere" }}
+                        variant="subtitle1"
+                        sx={{
+                          fontWeight: 700,
+                          lineHeight: 1.3,
+                          overflowWrap: "anywhere",
+                        }}
                       >
-                        {answers}
+                        {row.content.text}
                       </Typography>
-                    )}
-                    {extraDetails.length > 0 && (
-                      <Typography
-                        component="div"
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ overflowWrap: "anywhere" }}
-                      >
-                        {extraDetails.join(" · ")}
-                      </Typography>
-                    )}
-                  </Stack>
-                  <StatusBadge
-                    color={getStageBadgeColor(row.progress.stage)}
-                    label={getStageName(row.progress.stage)}
-                    ariaLabel={`Progress: ${getStageName(row.progress.stage)}`}
-                  />
-                </ListItemButton>
+                      {answers && (
+                        <Typography
+                          component="div"
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ overflowWrap: "anywhere" }}
+                        >
+                          {answers}
+                        </Typography>
+                      )}
+                      {extraDetails.length > 0 && (
+                        <Typography
+                          component="div"
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ overflowWrap: "anywhere" }}
+                        >
+                          {extraDetails.join(" · ")}
+                        </Typography>
+                      )}
+                    </Stack>
+                    <StatusBadge
+                      color={getStageBadgeColor(row.progress.stage)}
+                      label={getStageName(row.progress.stage)}
+                      ariaLabel={`Progress: ${getStageName(row.progress.stage)}`}
+                    />
+                  </ListItemButton>
+                  <IconButton
+                    aria-label={`${isSpeaking ? "Stop pronunciation of" : "Pronounce"} ${row.content.text}`}
+                    title={isSpeaking ? "Stop pronunciation" : "Pronounce text"}
+                    onClick={() => togglePronunciation(row)}
+                    sx={{ flexShrink: 0, mx: 0.5 }}
+                  >
+                    {isSpeaking ? <StopRounded /> : <VolumeUpRounded />}
+                  </IconButton>
+                </ListItem>
                 <Divider component="li" />
               </React.Fragment>
             );
