@@ -1471,8 +1471,8 @@ export function LibraryList() {
                     selected={isSelected}
                     onClick={() => toggleRowSelection(row, !isSelected)}
                     sx={(theme) => ({
-                      display: "grid",
-                      gridTemplateColumns: "minmax(0, 1fr) auto",
+                      display: "flex",
+                      flexWrap: "wrap",
                       alignItems: "center",
                       px: { xs: 1, sm: 1.5 },
                       py: 1,
@@ -1487,7 +1487,10 @@ export function LibraryList() {
                       },
                     })}
                   >
-                    <Stack spacing={0.25} sx={{ minWidth: 0 }}>
+                    <Stack
+                      spacing={0.25}
+                      sx={{ flex: "1 0 auto", minWidth: 0, maxWidth: "100%" }}
+                    >
                       <Typography
                         component="div"
                         variant="subtitle1"
