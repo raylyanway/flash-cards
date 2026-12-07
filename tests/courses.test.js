@@ -459,6 +459,15 @@ test("courses preserve and organize library data", async (context) => {
           (await library.getProgressForGroup("New group")).hello.stage,
           1,
         );
+        const selectedCourses = useAppStore.getState().selectedCourseIds;
+        session.setCurrentCard(session.cards[0]);
+        session.resetLearningSession();
+        assert.equal(useAppStore.getState().learningSessionReady, false);
+        assert.equal(useAppStore.getState().currentCard, null);
+        assert.deepEqual(
+          useAppStore.getState().selectedCourseIds,
+          selectedCourses,
+        );
         session.setSelectedCourseIds([library.DEFAULT_COURSES[0].id]);
         assert.equal(useAppStore.getState().learningSessionReady, false);
       },

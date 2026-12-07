@@ -1,4 +1,9 @@
-import { BookRounded, HomeRounded, SettingsRounded } from "@mui/icons-material";
+import {
+  BookRounded,
+  HomeRounded,
+  PlayArrowRounded,
+  SettingsRounded,
+} from "@mui/icons-material";
 import CloseRoundedIcon from "@mui/icons-material/CloseRounded";
 import MenuIcon from "@mui/icons-material/Menu";
 import { MenuItem } from "@mui/material";
@@ -14,6 +19,7 @@ import Toolbar from "@mui/material/Toolbar";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useAppStore } from "../store/useAppStore";
 
 const StyledToolbar = styled(Toolbar)(({ theme }) => ({
   display: "flex",
@@ -47,6 +53,9 @@ const isNavItemSelected = (pathname: string, targetPath: string) => {
 
 export function NavBar() {
   const navigate = useNavigate();
+  const resetLearningSession = useAppStore(
+    (state) => state.resetLearningSession,
+  );
   const { pathname } = useLocation();
 
   const activeNavItem = NAV_ITEMS.find(({ path }) =>
@@ -63,6 +72,11 @@ export function NavBar() {
   const handleClick = (path: string) => () => {
     navigate(path);
     setOpen(false);
+  };
+
+  const startLearning = () => {
+    resetLearningSession();
+    navigate("/learn");
   };
 
   return (
@@ -105,7 +119,8 @@ export function NavBar() {
                 flexGrow: 1,
                 display: "flex",
                 alignItems: "center",
-                columnGap: 5,
+                minWidth: 0,
+                columnGap: 3,
               }}
             >
               <Typography
@@ -118,11 +133,16 @@ export function NavBar() {
               <Typography
                 variant="h6"
                 component="div"
-                sx={{ display: { xs: "block", md: "none" } }}
+                sx={{
+                  display: { xs: "block", md: "none" },
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
+                }}
               >
                 {activeLabel}
               </Typography>
-              <Box sx={{ display: { xs: "none", md: "flex", columnGap: 16 } }}>
+              <Box sx={{ display: { xs: "none", md: "flex", columnGap: 2 } }}>
                 {NAV_ITEMS.map(({ label, path }) => {
                   const isSelected = isNavItemSelected(pathname, path);
 
@@ -144,6 +164,35 @@ export function NavBar() {
                 })}
               </Box>
             </Box>
+            {pathname !== "/" && (
+              <>
+                <Button
+                  variant="contained"
+                  size="small"
+                  startIcon={<PlayArrowRounded />}
+                  onClick={startLearning}
+                  sx={{
+                    display: { xs: "none", sm: "inline-flex" },
+                    whiteSpace: "nowrap",
+                    flexShrink: 0,
+                  }}
+                >
+                  Start learning
+                </Button>
+                <IconButton
+                  aria-label="Start learning"
+                  title="Start learning"
+                  color="primary"
+                  onClick={startLearning}
+                  sx={{
+                    display: { xs: "inline-flex", sm: "none" },
+                    flexShrink: 0,
+                  }}
+                >
+                  <PlayArrowRounded />
+                </IconButton>
+              </>
+            )}
             <Box
               sx={{
                 display: { xs: "flex", md: "none" },

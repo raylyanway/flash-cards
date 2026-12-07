@@ -54,6 +54,7 @@ export type AppActions = {
   initialize: () => Promise<void>;
   loadGroupData: (group: string) => Promise<void>;
   loadLearningGroups: (groups: string[]) => Promise<void>;
+  resetLearningSession: () => void;
   refreshContentOptions: (preferredGroup?: string) => Promise<ContentOption[]>;
   setContentOptions: (options: ContentOption[]) => void;
   setCards: (cards: Card[]) => void;
@@ -184,6 +185,8 @@ export const useAppStore = create<AppStore>()(
       setCards: (cards) => set({ cards }),
       setCurrentCard: (currentCard) => set({ currentCard }),
       setCurrentGroup: (group) => set({ currentGroup: group }),
+      resetLearningSession: () =>
+        set({ currentCard: null, learningSessionReady: false }),
       setSelectedCourseIds: (selectedCourseIds) =>
         set({ selectedCourseIds, learningSessionReady: false }),
       setNow: (now) => set({ now }),
