@@ -1764,11 +1764,6 @@ export function LibraryList() {
                             component="button"
                             type="button"
                             aria-label={`${course.name}, ${groupCount} group${groupCount === 1 ? "" : "s"}${courseProgress ? `, ${courseProgress.progressPercent}% overall progress` : ", progress unavailable"}`}
-                            title={
-                              courseProgress
-                                ? `${courseProgress.progressPercent}% overall progress`
-                                : "Progress unavailable"
-                            }
                             onClick={() => {
                               setSelectedCourse(course.id);
                               setGroupSearch("");
@@ -1879,11 +1874,6 @@ export function LibraryList() {
                             !groupProgress
                               ? option.label
                               : `${option.label}, ${groupProgress.count} card${groupProgress.count === 1 ? "" : "s"}, ${groupProgress.progressPercent}% overall progress`
-                          }
-                          title={
-                            !groupProgress
-                              ? undefined
-                              : `${groupProgress.progressPercent}% overall progress`
                           }
                           sx={{
                             width: "100%",
