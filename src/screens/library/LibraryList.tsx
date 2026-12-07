@@ -36,6 +36,7 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { alpha } from "@mui/material/styles";
 import * as React from "react";
 import {
   ScrollFadeDialogContent,
@@ -1222,7 +1223,20 @@ export function LibraryList() {
               severity="error"
               message={courseError.replace(/\.$/, "")}
               onClose={() => setCourseError(null)}
-              sx={{ mx: 3, mb: 2, flexShrink: 0 }}
+              sx={(theme) => ({
+                mx: 3,
+                mb: 2,
+                flexShrink: 0,
+                ...theme.applyStyles("dark", {
+                  backgroundColor: theme.vars
+                    ? `rgba(${theme.vars.palette.error.mainChannel} / 0.24)`
+                    : alpha(theme.palette.error.main, 0.24),
+                  color: (theme.vars || theme).palette.text.primary,
+                  "& .MuiAlert-icon": {
+                    color: (theme.vars || theme).palette.error.main,
+                  },
+                }),
+              })}
             />
           )}
           <ScrollFadeDialogContent
