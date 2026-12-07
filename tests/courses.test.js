@@ -1,6 +1,8 @@
 import "fake-indexeddb/auto";
+import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { act, createElement, useCallback } from "react";
 import { createServer } from "vite";
 
 test("courses preserve and organize library data", async (context) => {
@@ -12,6 +14,75 @@ test("courses preserve and organize library data", async (context) => {
   });
   const library = await vite.ssrLoadModule("/src/db.ts");
   try {
+    await context.test(
+      "scroll highlights initialize when content mounts later",
+      async () => {
+        const { useScrollFades } = await vite.ssrLoadModule(
+          "/src/hooks/useScrollFades.ts",
+        );
+        const originalWindow = globalThis.window;
+        const originalDocument = globalThis.document;
+        const originalObserver = globalThis.ResizeObserver;
+        const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+        const window = new Window();
+        globalThis.window = window;
+        globalThis.document = window.document;
+        let edges;
+        globalThis.ResizeObserver = class {
+          observe() {}
+          disconnect() {}
+        };
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        function ScrollContent({ visible }) {
+          const scroll = useScrollFades("unchanged");
+          edges = scroll.edges;
+          const bindElement = useCallback(
+            (element) => {
+              if (element) {
+                Object.defineProperties(element, {
+                  scrollHeight: { value: 100, configurable: true },
+                  clientHeight: { value: 20, configurable: true },
+                });
+              }
+              scroll.elementRef(element);
+            },
+            [scroll.elementRef],
+          );
+          return visible ? createElement("div", { ref: bindElement }) : null;
+        }
+        let root;
+        try {
+          const { createRoot } = await import("react-dom/client");
+          const container = window.document.createElement("div");
+          window.document.body.append(container);
+          root = createRoot(container);
+          await act(async () => {
+            root.render(createElement(ScrollContent, { visible: false }));
+          });
+          assert.deepEqual(edges, { top: false, bottom: false });
+          await act(async () => {
+            root.render(createElement(ScrollContent, { visible: true }));
+          });
+          assert.deepEqual(edges, { top: false, bottom: true });
+          const element = container.firstElementChild;
+          element.scrollTop = 80;
+          await act(async () => {
+            element.dispatchEvent(new window.Event("scroll"));
+          });
+          assert.deepEqual(edges, { top: true, bottom: false });
+        } finally {
+          if (root)
+            await act(async () => {
+              root.unmount();
+            });
+          globalThis.window = originalWindow;
+          globalThis.document = originalDocument;
+          globalThis.ResizeObserver = originalObserver;
+          globalThis.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
+          window.close();
+        }
+      },
+    );
     await context.test(
       "scroll highlights follow the available content",
       async () => {

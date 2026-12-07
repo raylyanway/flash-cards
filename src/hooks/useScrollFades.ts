@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export function getScrollEdges(
   element: Pick<HTMLElement, "scrollHeight" | "clientHeight" | "scrollTop">,
@@ -13,10 +13,9 @@ export function getScrollEdges(
 }
 
 export function useScrollFades(contentKey: string | null) {
-  const elementRef = useRef<HTMLDivElement>(null);
+  const [element, elementRef] = useState<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ top: false, bottom: false });
   const updateEdges = () => {
-    const element = elementRef.current;
     if (!element) return;
 
     const { top, bottom } = getScrollEdges(element);
@@ -28,7 +27,6 @@ export function useScrollFades(contentKey: string | null) {
   };
 
   useEffect(() => {
-    const element = elementRef.current;
     if (!element) return;
 
     const observer = new ResizeObserver(updateEdges);
@@ -41,7 +39,7 @@ export function useScrollFades(contentKey: string | null) {
       observer.disconnect();
       element.removeEventListener("scroll", updateEdges);
     };
-  }, [contentKey]);
+  }, [contentKey, element]);
 
   return { elementRef, edges, updateEdges };
 }
