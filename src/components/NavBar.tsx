@@ -123,12 +123,22 @@ export function NavBar() {
                   return (
                     <Button
                       key={label}
-                      sx={{
-                        borderBottom: isSelected ? 1 : 0,
-                        borderColor: "primary.main",
-                      }}
+                      sx={(theme) => ({
+                        border: "1px solid",
+                        borderColor: isSelected
+                          ? "primary.main"
+                          : "transparent",
+                        borderRadius: 1,
+                        bgcolor: isSelected
+                          ? alpha(theme.palette.primary.main, 0.08)
+                          : "transparent",
+                        boxShadow: isSelected
+                          ? `0 3px 0 ${alpha(theme.palette.primary.dark, 0.7)}, 0 5px 8px ${alpha(theme.palette.common.black, 0.12)}`
+                          : "none",
+                      })}
                       color={isSelected ? "primary" : "inherit"}
                       variant="text"
+                      aria-current={isSelected ? "page" : undefined}
                       onClick={handleClick(path)}
                     >
                       {label}
