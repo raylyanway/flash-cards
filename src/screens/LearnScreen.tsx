@@ -17,7 +17,7 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getStageBadgeColor, StatusBadge } from "../components/StatusBadge";
 import {
@@ -28,6 +28,7 @@ import {
   UNASSIGNED_COURSE_ID,
 } from "../db";
 import { useLearningSession } from "../hooks/useLearningSession";
+import { useScrollFades } from "../hooks/useScrollFades";
 import { useAppStore } from "../store/useAppStore";
 import {
   countSessionStages,
@@ -38,44 +39,6 @@ import {
   getStageName,
   LEARNING_STAGES,
 } from "../utils/cardProgress";
-
-function useScrollFades(contentKey: string | null) {
-  const elementRef = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ top: false, bottom: false });
-  const updateEdges = () => {
-    const element = elementRef.current;
-    if (!element) return;
-
-    const canScroll = element.scrollHeight > element.clientHeight + 1;
-    const top = canScroll && element.scrollTop > 1;
-    const bottom =
-      canScroll &&
-      element.scrollTop + element.clientHeight < element.scrollHeight - 1;
-    setEdges((current) =>
-      current.top === top && current.bottom === bottom
-        ? current
-        : { top, bottom },
-    );
-  };
-
-  useEffect(() => {
-    const element = elementRef.current;
-    if (!element) return;
-
-    const observer = new ResizeObserver(updateEdges);
-    observer.observe(element);
-    if (element.firstElementChild) observer.observe(element.firstElementChild);
-    element.addEventListener("scroll", updateEdges, { passive: true });
-    updateEdges();
-
-    return () => {
-      observer.disconnect();
-      element.removeEventListener("scroll", updateEdges);
-    };
-  }, [contentKey]);
-
-  return { elementRef, edges, updateEdges };
-}
 
 export function LearnScreen() {
   const navigate = useNavigate();

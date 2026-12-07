@@ -24,6 +24,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
@@ -35,6 +36,7 @@ import {
   getLibraryCourses,
   UNASSIGNED_COURSE_ID,
 } from "../db";
+import { useScrollFades } from "../hooks/useScrollFades";
 import { useAppStore } from "../store/useAppStore";
 import type { CourseGroup, LibraryCourse, ProgressEntry } from "../types";
 import { MASTERED_STAGE } from "../utils/cardProgress";
@@ -61,6 +63,7 @@ export function HomeScreen() {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [draftCourseIds, setDraftCourseIds] = useState<string[]>([]);
   const [courseSearch, setCourseSearch] = useState("");
+  const courseScroll = useScrollFades(pickerOpen ? courseSearch : null);
 
   const courses = useMemo<LibraryCourse[]>(
     () => [
@@ -452,76 +455,125 @@ export function HomeScreen() {
         slotProps={{ paper: { sx: { borderRadius: 2 } } }}
       >
         <DialogTitle id="choose-courses-title">Choose courses</DialogTitle>
-        <DialogContent dividers>
-          <TextField
-            size="small"
-            fullWidth
-            label="Search courses"
-            value={courseSearch}
-            onChange={(event) => setCourseSearch(event.target.value)}
-            sx={{ mb: 1 }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchRounded fontSize="small" />
-                  </InputAdornment>
-                ),
-                endAdornment: courseSearch && (
-                  <InputAdornment position="end">
-                    <IconButton
-                      aria-label="Clear course search"
-                      size="small"
-                      onClick={() => setCourseSearch("")}
-                    >
-                      <CloseRounded fontSize="small" />
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
+        <Box
+          sx={{
+            position: "relative",
+            display: "flex",
+            flex: "1 1 auto",
+            minHeight: 0,
+            overflow: "hidden",
+            "&::before, &::after": {
+              position: "absolute",
+              zIndex: 1,
+              left: 0,
+              right: 0,
+              height: 24,
+              pointerEvents: "none",
+              maskImage:
+                "linear-gradient(to right, transparent, black 15%, black 85%, transparent)",
+            },
+            "&::before": {
+              content: courseScroll.edges.top ? '""' : "none",
+              top: 0,
+              background: (theme) =>
+                `linear-gradient(to bottom, ${theme.vars ? `rgba(${theme.vars.palette.primary.mainChannel} / 0.12)` : alpha(theme.palette.primary.main, 0.12)}, transparent)`,
+            },
+            "&::after": {
+              content: courseScroll.edges.bottom ? '""' : "none",
+              bottom: 0,
+              background: (theme) =>
+                `linear-gradient(to top, ${theme.vars ? `rgba(${theme.vars.palette.primary.mainChannel} / 0.12)` : alpha(theme.palette.primary.main, 0.12)}, transparent)`,
+            },
+          }}
+        >
+          <DialogContent
+            dividers
+            ref={courseScroll.elementRef}
+            onScroll={courseScroll.updateEdges}
+            sx={{
+              flex: "1 1 auto",
+              minHeight: 0,
+              scrollbarWidth: "none",
+              msOverflowStyle: "none",
+              "&::-webkit-scrollbar": { display: "none" },
             }}
-          />
-          {filteredCourses.length === 0 && (
-            <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
-              No courses match your search.
-            </Typography>
-          )}
-          {filteredCourses.map((course) => {
-            const groupCount = getCourseGroupKeys(
-              [course.id],
-              contentOptions,
-              userCourses,
-              assignments,
-            ).length;
-            return (
-              <FormControlLabel
-                key={course.id}
-                sx={{ display: "flex", alignItems: "flex-start" }}
-                control={
-                  <Checkbox
-                    checked={draftCourseIds.includes(course.id)}
-                    onChange={(event) => {
-                      const checked = event.target.checked;
-                      setDraftCourseIds((current) =>
-                        checked
-                          ? [...current, course.id]
-                          : current.filter((id) => id !== course.id),
-                      );
-                    }}
-                  />
-                }
-                label={
-                  <Box sx={{ pt: 1 }}>
-                    <Typography>{course.name}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {groupCount} group{groupCount === 1 ? "" : "s"}
-                    </Typography>
-                  </Box>
-                }
+          >
+            <Box>
+              <TextField
+                size="small"
+                fullWidth
+                label="Search courses"
+                value={courseSearch}
+                onChange={(event) => setCourseSearch(event.target.value)}
+                sx={{ mb: 1 }}
+                slotProps={{
+                  input: {
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        <SearchRounded fontSize="small" />
+                      </InputAdornment>
+                    ),
+                    endAdornment: courseSearch && (
+                      <InputAdornment position="end">
+                        <IconButton
+                          aria-label="Clear course search"
+                          size="small"
+                          onClick={() => setCourseSearch("")}
+                        >
+                          <CloseRounded fontSize="small" />
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  },
+                }}
               />
-            );
-          })}
-        </DialogContent>
+              {filteredCourses.length === 0 && (
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ py: 1 }}
+                >
+                  No courses match your search.
+                </Typography>
+              )}
+              {filteredCourses.map((course) => {
+                const groupCount = getCourseGroupKeys(
+                  [course.id],
+                  contentOptions,
+                  userCourses,
+                  assignments,
+                ).length;
+                return (
+                  <FormControlLabel
+                    key={course.id}
+                    sx={{ display: "flex", alignItems: "flex-start" }}
+                    control={
+                      <Checkbox
+                        checked={draftCourseIds.includes(course.id)}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setDraftCourseIds((current) =>
+                            checked
+                              ? [...current, course.id]
+                              : current.filter((id) => id !== course.id),
+                          );
+                        }}
+                      />
+                    }
+                    label={
+                      <Box sx={{ pt: 1 }}>
+                        <Typography>{course.name}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {groupCount} group{groupCount === 1 ? "" : "s"}
+                        </Typography>
+                      </Box>
+                    }
+                  />
+                );
+              })}
+            </Box>
+          </DialogContent>
+        </Box>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
           <Button onClick={() => setPickerOpen(false)}>Cancel</Button>
           <Button

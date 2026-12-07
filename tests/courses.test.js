@@ -13,6 +13,38 @@ test("courses preserve and organize library data", async (context) => {
   const library = await vite.ssrLoadModule("/src/db.ts");
   try {
     await context.test(
+      "scroll highlights follow the available content",
+      async () => {
+        const { getScrollEdges } = await vite.ssrLoadModule(
+          "/src/hooks/useScrollFades.ts",
+        );
+        assert.deepEqual(
+          getScrollEdges({ scrollHeight: 100, clientHeight: 20, scrollTop: 0 }),
+          { top: false, bottom: true },
+        );
+        assert.deepEqual(
+          getScrollEdges({
+            scrollHeight: 100,
+            clientHeight: 20,
+            scrollTop: 40,
+          }),
+          { top: true, bottom: true },
+        );
+        assert.deepEqual(
+          getScrollEdges({
+            scrollHeight: 100,
+            clientHeight: 20,
+            scrollTop: 80,
+          }),
+          { top: true, bottom: false },
+        );
+        assert.deepEqual(
+          getScrollEdges({ scrollHeight: 20, clientHeight: 20, scrollTop: 0 }),
+          { top: false, bottom: false },
+        );
+      },
+    );
+    await context.test(
       "sessions distinguish identical words across groups",
       async () => {
         const {

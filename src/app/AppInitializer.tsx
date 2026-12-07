@@ -1,5 +1,4 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { useTheme } from "../hooks/useTheme";
 import { useAppStore } from "../store/useAppStore";
 import { AppLoader } from "./AppLoader";
 
@@ -31,7 +30,9 @@ export function AppInitializer({ children }: AppInitializerProps) {
     });
   }, [initialize, initialized, _hasHydrated]);
 
-  useTheme();
+  useEffect(() => {
+    document.documentElement.style.removeProperty("color-scheme");
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
