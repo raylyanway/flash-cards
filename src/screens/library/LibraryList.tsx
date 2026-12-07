@@ -1300,22 +1300,20 @@ export function LibraryList() {
                     const count = builtIn
                       ? storedCount || builtInCounts[option.key]
                       : storedCount;
-                    const masteredCount = groupRows.filter(
-                      (row) => row.progress.stage >= MASTERED_STAGE,
-                    ).length;
-                    const masteredPercent = count
-                      ? Math.round((masteredCount / count) * 100)
+                    const averageStage = count
+                      ? groupRows.reduce(
+                          (total, row) =>
+                            total +
+                            Math.max(
+                              0,
+                              Math.min(MASTERED_STAGE, row.progress.stage),
+                            ),
+                          0,
+                        ) / count
                       : 0;
-                    const progressColor =
-                      masteredPercent === 0
-                        ? "grey.600"
-                        : masteredPercent <= 33
-                          ? "warning.main"
-                          : masteredPercent <= 66
-                            ? "primary.main"
-                            : masteredPercent < 100
-                              ? "secondary.main"
-                              : "success.main";
+                    const progressPercent = Math.floor(
+                      (averageStage / MASTERED_STAGE) * 100,
+                    );
                     return (
                       <React.Fragment key={option.key}>
                         <ListItemButton
@@ -1325,31 +1323,19 @@ export function LibraryList() {
                           aria-label={
                             count === undefined
                               ? option.label
-                              : `${option.label}, ${count} card${count === 1 ? "" : "s"}, ${masteredPercent}% mastered`
+                              : `${option.label}, ${count} card${count === 1 ? "" : "s"}, ${progressPercent}% overall progress`
                           }
                           title={
                             count === undefined
                               ? undefined
-                              : `${masteredPercent}% mastered`
+                              : `${progressPercent}% overall progress`
                           }
                           sx={{
-                            position: "relative",
                             width: "100%",
                             minHeight: 48,
                             px: 1.5,
                             py: 1,
                             gap: 1.5,
-                            borderLeft: "3px solid",
-                            borderColor: "action.selected",
-                            "&::before": {
-                              content: '""',
-                              position: "absolute",
-                              left: "-3px",
-                              bottom: 0,
-                              width: 3,
-                              height: `${masteredPercent}%`,
-                              bgcolor: progressColor,
-                            },
                           }}
                         >
                           <FolderOutlined color="primary" fontSize="small" />
@@ -1375,13 +1361,10 @@ export function LibraryList() {
                               {option.label}
                             </Typography>
                             {count !== undefined && (
-                              <Typography
-                                variant="body2"
-                                color="text.secondary"
-                                sx={{ whiteSpace: "nowrap" }}
-                              >
-                                {count} card{count === 1 ? "" : "s"}
-                              </Typography>
+                              <StatusBadge
+                                color={getStageBadgeColor(averageStage)}
+                                label={`${count} card${count === 1 ? "" : "s"}`}
+                              />
                             )}
                           </Box>
                           <ChevronRightRounded color="action" />
