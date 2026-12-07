@@ -63,7 +63,11 @@ import type {
   LibraryRow,
   ProgressMap,
 } from "../../types";
-import { getStageName, MASTERED_STAGE } from "../../utils/cardProgress";
+import {
+  getLibraryProgress,
+  getStageName,
+  MASTERED_STAGE,
+} from "../../utils/cardProgress";
 import {
   createCsvFromLibrary,
   downloadCsv,
@@ -1690,14 +1694,27 @@ export function LibraryList() {
                       </Typography>
                     </ListItem>
                     {section.courses.map((course) => {
-                      const groupCount = contentOptions.filter((option) =>
+                      const courseOptions = contentOptions.filter((option) =>
                         courseHasGroup(course.id, option.key),
-                      ).length;
+                      );
+                      const groupCount = courseOptions.length;
+                      const courseProgress = getLibraryProgress(
+                        courseOptions.map((option) => option.key),
+                        rows,
+                        builtInCounts,
+                        DEFAULT_CONTENT.map((option) => option.key),
+                      );
                       return (
                         <React.Fragment key={course.id}>
                           <ListItemButton
                             component="button"
                             type="button"
+                            aria-label={`${course.name}, ${groupCount} group${groupCount === 1 ? "" : "s"}${courseProgress ? `, ${courseProgress.progressPercent}% overall progress` : ", progress unavailable"}`}
+                            title={
+                              courseProgress
+                                ? `${courseProgress.progressPercent}% overall progress`
+                                : "Progress unavailable"
+                            }
                             onClick={() => {
                               setSelectedCourse(course.id);
                               setGroupSearch("");
@@ -1736,13 +1753,23 @@ export function LibraryList() {
                               >
                                 {course.name}
                               </Typography>
-                              <Typography
-                                variant="body2"
-                                color="text.secondary"
-                                sx={{ whiteSpace: "nowrap" }}
-                              >
-                                {groupCount} group{groupCount === 1 ? "" : "s"}
-                              </Typography>
+                              {courseProgress ? (
+                                <StatusBadge
+                                  color={getStageBadgeColor(
+                                    courseProgress.averageStage,
+                                  )}
+                                  label={`${groupCount} group${groupCount === 1 ? "" : "s"}`}
+                                />
+                              ) : (
+                                <Typography
+                                  variant="body2"
+                                  color="text.secondary"
+                                  sx={{ whiteSpace: "nowrap" }}
+                                >
+                                  {groupCount} group
+                                  {groupCount === 1 ? "" : "s"}
+                                </Typography>
+                              )}
                             </Box>
                             <ChevronRightRounded color="action" />
                           </ListItemButton>
@@ -1782,26 +1809,11 @@ export function LibraryList() {
                     </Typography>
                   </ListItem>
                   {groups.map((option) => {
-                    const groupRows = rows.filter(
-                      (row) => row.content.group === option.key,
-                    );
-                    const storedCount = groupRows.length;
-                    const count = builtIn
-                      ? storedCount || builtInCounts[option.key]
-                      : storedCount;
-                    const averageStage = count
-                      ? groupRows.reduce(
-                          (total, row) =>
-                            total +
-                            Math.max(
-                              0,
-                              Math.min(MASTERED_STAGE, row.progress.stage),
-                            ),
-                          0,
-                        ) / count
-                      : 0;
-                    const progressPercent = Math.floor(
-                      (averageStage / MASTERED_STAGE) * 100,
+                    const groupProgress = getLibraryProgress(
+                      [option.key],
+                      rows,
+                      builtInCounts,
+                      DEFAULT_CONTENT.map((content) => content.key),
                     );
                     return (
                       <React.Fragment key={option.key}>
@@ -1810,14 +1822,14 @@ export function LibraryList() {
                           type="button"
                           onClick={() => void openGroup(option.key)}
                           aria-label={
-                            count === undefined
+                            !groupProgress
                               ? option.label
-                              : `${option.label}, ${count} card${count === 1 ? "" : "s"}, ${progressPercent}% overall progress`
+                              : `${option.label}, ${groupProgress.count} card${groupProgress.count === 1 ? "" : "s"}, ${groupProgress.progressPercent}% overall progress`
                           }
                           title={
-                            count === undefined
+                            !groupProgress
                               ? undefined
-                              : `${progressPercent}% overall progress`
+                              : `${groupProgress.progressPercent}% overall progress`
                           }
                           sx={{
                             width: "100%",
@@ -1849,10 +1861,12 @@ export function LibraryList() {
                             >
                               {option.label}
                             </Typography>
-                            {count !== undefined && (
+                            {groupProgress && (
                               <StatusBadge
-                                color={getStageBadgeColor(averageStage)}
-                                label={`${count} card${count === 1 ? "" : "s"}`}
+                                color={getStageBadgeColor(
+                                  groupProgress.averageStage,
+                                )}
+                                label={`${groupProgress.count} card${groupProgress.count === 1 ? "" : "s"}`}
                               />
                             )}
                           </Box>

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createServer } from "vite";
 
-test("courses preserve and organize library data", async () => {
+test("courses preserve and organize library data", async (context) => {
   const vite = await createServer({
     configFile: false,
     server: { middlewareMode: true },
@@ -11,6 +11,41 @@ test("courses preserve and organize library data", async () => {
   });
   const library = await vite.ssrLoadModule("/src/db.ts");
   try {
+    await context.test(
+      "course progress is weighted by card count",
+      async () => {
+        const { getLibraryProgress, MASTERED_STAGE } = await vite.ssrLoadModule(
+          "/src/utils/cardProgress.ts",
+        );
+        const rows = [
+          { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
+          { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
+          { content: { group: "second" }, progress: { stage: 0 } },
+        ];
+        assert.deepEqual(
+          getLibraryProgress(
+            ["first", "second", "unopened"],
+            rows,
+            { unopened: 4 },
+            ["unopened"],
+          ),
+          {
+            count: 7,
+            averageStage: (MASTERED_STAGE * 2) / 7,
+            progressPercent: 28,
+          },
+        );
+        assert.equal(
+          getLibraryProgress(["unopened"], rows, {}, ["unopened"]),
+          undefined,
+        );
+        assert.deepEqual(getLibraryProgress([], rows, {}, []), {
+          count: 0,
+          averageStage: 0,
+          progressPercent: 0,
+        });
+      },
+    );
     assert.equal(library.db.verno, 1);
     await library.db.library.add({
       group: "Legacy",

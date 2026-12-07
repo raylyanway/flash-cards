@@ -1,4 +1,4 @@
-import type { Card, GroupProgress, ProgressEntry } from "../types";
+import type { Card, GroupProgress, LibraryRow, ProgressEntry } from "../types";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -25,6 +25,35 @@ export const LEARNING_STAGES = [
 ] as const;
 
 export const MASTERED_STAGE = LEARNING_STAGES.length - 1;
+
+export function getLibraryProgress(
+  groups: string[],
+  rows: LibraryRow[],
+  builtInCounts: Record<string, number>,
+  builtInGroups: readonly string[],
+) {
+  let count = 0;
+  let totalStage = 0;
+  for (const group of groups) {
+    const groupRows = rows.filter((row) => row.content.group === group);
+    const groupCount =
+      groupRows.length ||
+      (builtInGroups.includes(group) ? builtInCounts[group] : 0);
+    if (groupCount === undefined) return undefined;
+    count += groupCount;
+    totalStage += groupRows.reduce(
+      (total, row) =>
+        total + Math.max(0, Math.min(MASTERED_STAGE, row.progress.stage)),
+      0,
+    );
+  }
+  const averageStage = count ? totalStage / count : 0;
+  return {
+    count,
+    averageStage,
+    progressPercent: Math.floor((averageStage / MASTERED_STAGE) * 100),
+  };
+}
 
 export function gradeProgress(
   entry: ProgressEntry,
