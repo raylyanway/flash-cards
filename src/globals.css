@@ -4,14 +4,15 @@
  * only covers what CssBaseline intentionally leaves alone.
  */
 
-html,
-body,
-#root {
+html {
   height: 100%;
+  scrollbar-gutter: stable;
+  background-color: var(--mui-palette-background-default, Canvas);
 }
 
-html {
-  scrollbar-gutter: stable;
+body,
+#root {
+  min-height: 100%;
 }
 
 body {

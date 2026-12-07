@@ -87,8 +87,14 @@ export function NavBar() {
               bottom: "50%",
               left: 0,
               width: "100%",
-              background: (theme) =>
-                `linear-gradient(to bottom, ${alpha(theme.palette.background.default, 0.8)}, transparent)`,
+              backgroundColor: (theme) =>
+                theme.vars
+                  ? `rgba(${theme.vars.palette.background.defaultChannel} / 0.8)`
+                  : alpha(theme.palette.background.default, 0.8),
+              backdropFilter: "blur(12px)",
+              WebkitBackdropFilter: "blur(12px)",
+              maskImage: "linear-gradient(to bottom, black, transparent)",
+              WebkitMaskImage: "linear-gradient(to bottom, black, transparent)",
               pointerEvents: "none",
             },
           }}
