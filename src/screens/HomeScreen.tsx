@@ -25,7 +25,7 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
 import {
@@ -61,8 +61,10 @@ export function HomeScreen() {
   const [sessionError, setSessionError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [courseSearchOpen, setCourseSearchOpen] = useState(false);
   const [draftCourseIds, setDraftCourseIds] = useState<string[]>([]);
   const [courseSearch, setCourseSearch] = useState("");
+  const searchToggleRef = useRef<HTMLButtonElement>(null);
   const courseScroll = useScrollFades(pickerOpen ? courseSearch : null);
 
   const courses = useMemo<LibraryCourse[]>(
@@ -167,6 +169,7 @@ export function HomeScreen() {
       ),
     );
     setCourseSearch("");
+    setCourseSearchOpen(false);
     setPickerOpen(true);
   };
 
@@ -454,7 +457,76 @@ export function HomeScreen() {
         fullWidth
         slotProps={{ paper: { sx: { borderRadius: 2 } } }}
       >
-        <DialogTitle id="choose-courses-title">Choose courses</DialogTitle>
+        <Box
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1,
+            px: 3,
+            py: 1.5,
+            minHeight: 64,
+          }}
+        >
+          <DialogTitle
+            id="choose-courses-title"
+            sx={
+              courseSearchOpen
+                ? {
+                    position: "absolute",
+                    width: "1px",
+                    height: "1px",
+                    p: 0,
+                    overflow: "hidden",
+                    clip: "rect(0, 0, 0, 0)",
+                    whiteSpace: "nowrap",
+                  }
+                : { flex: 1, minWidth: 0, p: 0 }
+            }
+          >
+            Choose courses
+          </DialogTitle>
+          {courseSearchOpen ? (
+            <TextField
+              autoFocus
+              size="small"
+              fullWidth
+              placeholder="Search courses"
+              value={courseSearch}
+              onChange={(event) => setCourseSearch(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  searchToggleRef.current?.focus();
+                  setCourseSearch("");
+                  setCourseSearchOpen(false);
+                }
+              }}
+              slotProps={{
+                htmlInput: { "aria-label": "Search courses" },
+                input: {
+                  startAdornment: (
+                    <InputAdornment position="start">
+                      <SearchRounded fontSize="small" />
+                    </InputAdornment>
+                  ),
+                },
+              }}
+            />
+          ) : null}
+          <IconButton
+            ref={searchToggleRef}
+            aria-label={
+              courseSearchOpen ? "Close course search" : "Search courses"
+            }
+            title={courseSearchOpen ? "Close search" : "Search courses"}
+            onClick={() => {
+              if (courseSearchOpen) setCourseSearch("");
+              setCourseSearchOpen(!courseSearchOpen);
+            }}
+          >
+            {courseSearchOpen ? <CloseRounded /> : <SearchRounded />}
+          </IconButton>
+        </Box>
         <Box
           sx={{
             position: "relative",
@@ -499,34 +571,6 @@ export function HomeScreen() {
             }}
           >
             <Box>
-              <TextField
-                size="small"
-                fullWidth
-                label="Search courses"
-                value={courseSearch}
-                onChange={(event) => setCourseSearch(event.target.value)}
-                sx={{ mb: 1 }}
-                slotProps={{
-                  input: {
-                    startAdornment: (
-                      <InputAdornment position="start">
-                        <SearchRounded fontSize="small" />
-                      </InputAdornment>
-                    ),
-                    endAdornment: courseSearch && (
-                      <InputAdornment position="end">
-                        <IconButton
-                          aria-label="Clear course search"
-                          size="small"
-                          onClick={() => setCourseSearch("")}
-                        >
-                          <CloseRounded fontSize="small" />
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  },
-                }}
-              />
               {filteredCourses.length === 0 && (
                 <Typography
                   variant="body2"
