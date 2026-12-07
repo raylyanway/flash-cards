@@ -7,7 +7,12 @@
 html {
   height: 100%;
   scrollbar-gutter: stable;
+  scrollbar-width: none;
   background-color: var(--mui-palette-background-default, Canvas);
+}
+
+html::-webkit-scrollbar {
+  display: none;
 }
 
 body,

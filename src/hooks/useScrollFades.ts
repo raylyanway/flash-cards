@@ -43,3 +43,33 @@ export function useScrollFades(contentKey: string | null) {
 
   return { elementRef, edges, updateEdges };
 }
+
+export function usePageScrollFades() {
+  const [edges, setEdges] = useState({ top: false, bottom: false });
+
+  useEffect(() => {
+    const updateEdges = () => {
+      const element = document.scrollingElement ?? document.documentElement;
+      const next = getScrollEdges(element);
+      setEdges((current) =>
+        current.top === next.top && current.bottom === next.bottom
+          ? current
+          : next,
+      );
+    };
+    const observer = new ResizeObserver(updateEdges);
+    observer.observe(document.body);
+    const root = document.getElementById("root");
+    if (root) observer.observe(root);
+    window.addEventListener("scroll", updateEdges, { passive: true });
+    window.addEventListener("resize", updateEdges);
+    updateEdges();
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("scroll", updateEdges);
+      window.removeEventListener("resize", updateEdges);
+    };
+  }, []);
+
+  return edges;
+}

@@ -15,9 +15,9 @@ test("courses preserve and organize library data", async (context) => {
   const library = await vite.ssrLoadModule("/src/db.ts");
   try {
     await context.test(
-      "scroll highlights initialize when content mounts later",
+      "scroll highlights track delayed content and page scrolling",
       async () => {
-        const { useScrollFades } = await vite.ssrLoadModule(
+        const { usePageScrollFades, useScrollFades } = await vite.ssrLoadModule(
           "/src/hooks/useScrollFades.ts",
         );
         const originalWindow = globalThis.window;
@@ -28,7 +28,11 @@ test("courses preserve and organize library data", async (context) => {
         globalThis.window = window;
         globalThis.document = window.document;
         let edges;
+        let notifyResize;
         globalThis.ResizeObserver = class {
+          constructor(callback) {
+            notifyResize = callback;
+          }
           observe() {}
           disconnect() {}
         };
@@ -70,6 +74,36 @@ test("courses preserve and organize library data", async (context) => {
             element.dispatchEvent(new window.Event("scroll"));
           });
           assert.deepEqual(edges, { top: true, bottom: false });
+          const documentElement = window.document.documentElement;
+          let documentHeight = 100;
+          Object.defineProperties(documentElement, {
+            scrollHeight: { get: () => documentHeight, configurable: true },
+            clientHeight: { value: 20, configurable: true },
+            scrollTop: { value: 0, writable: true, configurable: true },
+          });
+          Object.defineProperty(window.document, "scrollingElement", {
+            value: documentElement,
+            configurable: true,
+          });
+          function PageScroll() {
+            edges = usePageScrollFades();
+            return null;
+          }
+          await act(async () => {
+            root.render(createElement(PageScroll));
+          });
+          assert.deepEqual(edges, { top: false, bottom: true });
+          documentElement.scrollTop = 80;
+          await act(async () => {
+            window.dispatchEvent(new window.Event("scroll"));
+          });
+          assert.deepEqual(edges, { top: true, bottom: false });
+          documentHeight = 20;
+          documentElement.scrollTop = 0;
+          await act(async () => {
+            notifyResize();
+          });
+          assert.deepEqual(edges, { top: false, bottom: false });
         } finally {
           if (root)
             await act(async () => {
