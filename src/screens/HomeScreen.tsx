@@ -1,243 +1,531 @@
-import { HomeRounded, PlayArrowRounded } from "@mui/icons-material";
 import {
-  Alert,
+  AutoStoriesRounded,
+  HomeRounded,
+  PlayArrowRounded,
+  TuneRounded,
+} from "@mui/icons-material";
+import {
   Box,
   Button,
+  Checkbox,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  FormControlLabel,
   LinearProgress,
   Stack,
   Typography,
 } from "@mui/material";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
-import { getGroupOverviewProgress } from "../db";
+import {
+  ScrollFadeDialogContent,
+  SearchableDialogHeader,
+} from "../components/SearchableDialogParts";
+import { TimedAlert } from "../components/TimedAlert";
+import {
+  DEFAULT_COURSES,
+  getCourseGroupKeys,
+  getCourseGroups,
+  getGroupOverviewProgress,
+  getLibraryCourses,
+  UNASSIGNED_COURSE_ID,
+} from "../db";
 import { useAppStore } from "../store/useAppStore";
-import type { ProgressEntry } from "../types";
+import type { CourseGroup, LibraryCourse, ProgressEntry } from "../types";
 import { MASTERED_STAGE } from "../utils/cardProgress";
 
-type GroupOverview =
-  | { progress: ProgressEntry[]; error: false }
-  | { error: true };
+type GroupOverview = { progress: ProgressEntry[] } | { error: true };
 
 export function HomeScreen() {
-  const currentGroup = useAppStore((state) => state.currentGroup);
   const contentOptions = useAppStore((state) => state.contentOptions);
-  const loadGroupData = useAppStore((state) => state.loadGroupData);
+  const selectedCourseIds = useAppStore((state) => state.selectedCourseIds);
+  const setSelectedCourseIds = useAppStore(
+    (state) => state.setSelectedCourseIds,
+  );
+  const loadLearningGroups = useAppStore((state) => state.loadLearningGroups);
   const now = useAppStore((state) => state.now);
   const navigate = useNavigate();
+  const [userCourses, setUserCourses] = useState<LibraryCourse[]>([]);
+  const [assignments, setAssignments] = useState<CourseGroup[]>([]);
   const [overviews, setOverviews] = useState<Record<string, GroupOverview>>({});
-  const [loadingGroup, setLoadingGroup] = useState<string | null>(null);
-  const [groupLoadError, setGroupLoadError] = useState<string | null>(null);
+  const [coursesLoading, setCoursesLoading] = useState(true);
+  const [loadingSession, setLoadingSession] = useState(false);
+  const [courseLoadError, setCourseLoadError] = useState<string | null>(null);
+  const [courseLoadAlertVisible, setCourseLoadAlertVisible] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [missingWarningDismissed, setMissingWarningDismissed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [courseSearchOpen, setCourseSearchOpen] = useState(false);
+  const [draftCourseIds, setDraftCourseIds] = useState<string[]>([]);
+  const [courseSearch, setCourseSearch] = useState("");
+
+  const courses = useMemo<LibraryCourse[]>(
+    () => [
+      ...DEFAULT_COURSES,
+      { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
+      ...userCourses,
+    ],
+    [userCourses],
+  );
+  const selectedCourses = courses.filter((course) =>
+    selectedCourseIds.includes(course.id),
+  );
+  const hasMissingCourses = selectedCourseIds.some(
+    (id) => !courses.some((course) => course.id === id),
+  );
+  const selectedGroups = useMemo(
+    () =>
+      getCourseGroupKeys(
+        selectedCourseIds,
+        contentOptions,
+        userCourses,
+        assignments,
+      ),
+    [selectedCourseIds, contentOptions, userCourses, assignments],
+  );
 
   useEffect(() => {
     let active = true;
-    setOverviews({});
-    for (const option of contentOptions) {
-      void getGroupOverviewProgress(option.key)
+    Promise.all([getLibraryCourses(), getCourseGroups()])
+      .then(([storedCourses, storedAssignments]) => {
+        if (!active) return;
+        setUserCourses(storedCourses);
+        setAssignments(storedAssignments);
+        setCourseLoadError(null);
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setCourseLoadError(
+            loadError instanceof Error
+              ? loadError.message
+              : "Unable to load courses.",
+          );
+          setCourseLoadAlertVisible(true);
+        }
+      })
+      .finally(() => {
+        if (active) setCoursesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [loadAttempt]);
+
+  useEffect(() => {
+    let active = true;
+    for (const group of selectedGroups) {
+      void getGroupOverviewProgress(group)
         .then((progress) => {
-          if (active) {
-            setOverviews((current) => ({
-              ...current,
-              [option.key]: { progress, error: false },
-            }));
-          }
+          if (active)
+            setOverviews((current) => ({ ...current, [group]: { progress } }));
         })
         .catch(() => {
-          if (active) {
+          if (active)
             setOverviews((current) => ({
               ...current,
-              [option.key]: { error: true },
+              [group]: { error: true },
             }));
-          }
         });
     }
     return () => {
       active = false;
     };
-  }, [contentOptions]);
+  }, [selectedGroups]);
 
-  const startReview = async (group: string) => {
-    if (loadingGroup) return;
-    setLoadingGroup(group);
-    setGroupLoadError(null);
+  const startLearning = async () => {
+    if (
+      loadingSession ||
+      courseLoadError ||
+      hasMissingCourses ||
+      selectedGroups.length === 0
+    )
+      return;
+    setLoadingSession(true);
+    setSessionError(null);
     try {
-      if (group !== currentGroup) await loadGroupData(group);
+      await loadLearningGroups(selectedGroups);
       navigate("/learn");
-    } catch (error) {
-      setGroupLoadError(
-        error instanceof Error ? error.message : "Unable to load this group.",
+    } catch (loadError) {
+      setSessionError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Unable to start learning.",
       );
     } finally {
-      setLoadingGroup(null);
+      setLoadingSession(false);
     }
   };
+
+  const openPicker = () => {
+    setDraftCourseIds(
+      selectedCourseIds.filter((id) =>
+        courses.some((course) => course.id === id),
+      ),
+    );
+    setCourseSearch("");
+    setCourseSearchOpen(false);
+    setPickerOpen(true);
+  };
+
+  const filteredCourses = courses.filter((course) =>
+    course.name
+      .toLocaleLowerCase()
+      .includes(courseSearch.trim().toLocaleLowerCase()),
+  );
+  const loadedEntries = selectedGroups.flatMap((group) => {
+    const overview = overviews[group];
+    return overview && "progress" in overview ? overview.progress : [];
+  });
+  const readyCount = loadedEntries.filter(
+    (entry) => entry.stage < MASTERED_STAGE && entry.review <= now,
+  ).length;
+  const overviewLoading = selectedGroups.some((group) => !overviews[group]);
+  const overviewError = selectedGroups.some(
+    (group) => overviews[group] && "error" in overviews[group],
+  );
 
   return (
     <>
       <PageHeader
         icon={<HomeRounded />}
         title="Study overview"
-        description="Choose a group and pick up where you left off."
+        description="Your courses and progress."
       />
-      {groupLoadError && (
-        <Alert
-          severity="error"
-          onClose={() => setGroupLoadError(null)}
-          sx={{ mb: 2 }}
-        >
-          {groupLoadError}
-        </Alert>
+      {courseLoadError && (
+        <Box sx={{ mb: 2 }}>
+          {courseLoadAlertVisible && (
+            <TimedAlert
+              severity="error"
+              message={courseLoadError}
+              onClose={() => setCourseLoadAlertVisible(false)}
+              sx={{ mb: 1 }}
+            />
+          )}
+          <Button
+            size="small"
+            disabled={coursesLoading}
+            onClick={() => {
+              setCourseLoadAlertVisible(false);
+              setCoursesLoading(true);
+              setLoadAttempt((attempt) => attempt + 1);
+            }}
+          >
+            Retry loading courses
+          </Button>
+        </Box>
       )}
-      <Box component="section" aria-labelledby="groups-title">
+      {sessionError && (
+        <TimedAlert
+          severity="error"
+          sx={{ mb: 2 }}
+          message={sessionError}
+          onClose={() => setSessionError(null)}
+        />
+      )}
+      {!coursesLoading &&
+        !courseLoadError &&
+        hasMissingCourses &&
+        !missingWarningDismissed && (
+          <TimedAlert
+            severity="warning"
+            sx={{ mb: 2 }}
+            message="Some selected courses are no longer available. Update your selection."
+            onClose={() => setMissingWarningDismissed(true)}
+          />
+        )}
+
+      <Box
+        component="section"
+        aria-labelledby="study-session-title"
+        sx={{ pb: 3, borderBottom: 1, borderColor: "divider" }}
+      >
+        <Stack
+          direction={{ xs: "column", sm: "row" }}
+          spacing={2}
+          sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              id="study-session-title"
+              component="h2"
+              variant="h6"
+              sx={{ fontWeight: 700 }}
+            >
+              Your study session
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {coursesLoading || overviewLoading
+                ? "Loading progress..."
+                : overviewError
+                  ? "Some progress is unavailable"
+                  : `${readyCount} cards ready`}
+            </Typography>
+          </Box>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+            <Button
+              variant="outlined"
+              startIcon={<TuneRounded />}
+              disabled={
+                coursesLoading || Boolean(courseLoadError) || loadingSession
+              }
+              onClick={openPicker}
+            >
+              Choose courses
+            </Button>
+            <Button
+              variant="contained"
+              startIcon={
+                loadingSession ? (
+                  <CircularProgress size={18} color="inherit" />
+                ) : (
+                  <PlayArrowRounded />
+                )
+              }
+              disabled={
+                coursesLoading ||
+                Boolean(courseLoadError) ||
+                hasMissingCourses ||
+                loadingSession ||
+                selectedGroups.length === 0
+              }
+              onClick={() => void startLearning()}
+            >
+              Start learning
+            </Button>
+          </Stack>
+        </Stack>
+      </Box>
+
+      <Box
+        component="section"
+        aria-labelledby="selected-courses-title"
+        sx={{ pt: 3 }}
+      >
         <Stack
           direction="row"
           sx={{
-            alignItems: "baseline",
             justifyContent: "space-between",
-            pb: 1.5,
+            alignItems: "baseline",
             gap: 2,
+            pb: 1.5,
           }}
         >
           <Typography
-            id="groups-title"
+            id="selected-courses-title"
             component="h2"
             variant="h6"
             sx={{ fontWeight: 700 }}
           >
-            Your groups
+            Selected courses
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {contentOptions.length} group
-            {contentOptions.length === 1 ? "" : "s"}
+            {selectedCourses.length} selected
           </Typography>
         </Stack>
-        <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
-          {contentOptions.map((option) => {
-            const overview = overviews[option.key];
-            const entries =
-              overview && "progress" in overview ? overview.progress : [];
-            const mastered = entries.filter(
-              (entry) => entry.stage >= MASTERED_STAGE,
-            ).length;
-            const ready = entries.filter(
-              (entry) => entry.stage < MASTERED_STAGE && entry.review <= now,
-            ).length;
-            const percent = entries.length
-              ? Math.round((mastered / entries.length) * 100)
-              : 0;
-            const status = !overview
-              ? "Loading..."
-              : overview.error
-                ? "Unavailable"
-                : `${ready} ready`;
-
-            return (
-              <Box
-                component="li"
-                key={option.key}
-                sx={{
-                  display: "grid",
-                  gridTemplateColumns: {
-                    xs: "minmax(0, 1fr) auto",
-                    sm: "minmax(0, 1fr) minmax(150px, 0.8fr) minmax(88px, auto) auto",
-                  },
-                  alignItems: "center",
-                  columnGap: { xs: 1.5, sm: 3 },
-                  rowGap: 1.5,
-                  py: { xs: 2, sm: 2.5 },
-                  borderTop: 1,
-                  borderColor: "divider",
-                }}
-              >
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography
-                    component="h3"
-                    variant="subtitle1"
-                    sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
-                  >
-                    {option.label}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ display: { xs: "block", sm: "none" } }}
-                  >
-                    {status}
-                  </Typography>
-                </Box>
-                <Stack
-                  spacing={0.75}
+        {!coursesLoading && selectedCourses.length === 0 ? (
+          <Typography
+            color="text.secondary"
+            sx={{ py: 2, borderTop: 1, borderColor: "divider" }}
+          >
+            No courses selected.
+          </Typography>
+        ) : (
+          <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0 }}>
+            {selectedCourses.map((course) => {
+              const groups = getCourseGroupKeys(
+                [course.id],
+                contentOptions,
+                userCourses,
+                assignments,
+              );
+              const isLoading = groups.some((group) => !overviews[group]);
+              const hasError = groups.some(
+                (group) => overviews[group] && "error" in overviews[group],
+              );
+              const entries = groups.flatMap((group) => {
+                const overview = overviews[group];
+                return overview && "progress" in overview
+                  ? overview.progress
+                  : [];
+              });
+              const mastered = entries.filter(
+                (entry) => entry.stage >= MASTERED_STAGE,
+              ).length;
+              const ready = entries.filter(
+                (entry) => entry.stage < MASTERED_STAGE && entry.review <= now,
+              ).length;
+              const percent = entries.length
+                ? Math.round((mastered / entries.length) * 100)
+                : 0;
+              return (
+                <Box
+                  component="li"
+                  key={course.id}
                   sx={{
-                    minWidth: 0,
-                    gridColumn: { xs: "1 / -1", sm: "auto" },
-                    gridRow: { xs: 2, sm: "auto" },
+                    display: "grid",
+                    gridTemplateColumns: {
+                      xs: "minmax(0, 1fr) auto",
+                      sm: "minmax(0, 1fr) minmax(140px, 0.8fr) auto",
+                    },
+                    alignItems: "center",
+                    columnGap: 2,
+                    rowGap: 1,
+                    py: 2,
+                    borderTop: 1,
+                    borderColor: "divider",
                   }}
                 >
                   <Stack
                     direction="row"
-                    sx={{ justifyContent: "space-between", gap: 1 }}
+                    spacing={1.5}
+                    sx={{ minWidth: 0, alignItems: "center" }}
                   >
-                    <Typography variant="caption" color="text.secondary">
-                      {overview && !overview.error
-                        ? `${mastered} of ${entries.length} mastered`
-                        : "Progress"}
-                    </Typography>
-                    {overview && !overview.error && (
-                      <Typography variant="caption" sx={{ fontWeight: 700 }}>
-                        {percent}%
+                    <AutoStoriesRounded color="primary" fontSize="small" />
+                    <Box sx={{ minWidth: 0 }}>
+                      <Typography
+                        component="h3"
+                        variant="subtitle1"
+                        sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
+                      >
+                        {course.name}
                       </Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {groups.length} group{groups.length === 1 ? "" : "s"}
+                      </Typography>
+                    </Box>
+                  </Stack>
+                  <Stack
+                    spacing={0.75}
+                    sx={{
+                      minWidth: 0,
+                      gridColumn: { xs: "1 / -1", sm: "auto" },
+                      gridRow: { xs: 2, sm: "auto" },
+                    }}
+                  >
+                    <Stack
+                      direction="row"
+                      sx={{ justifyContent: "space-between", gap: 1 }}
+                    >
+                      <Typography variant="caption" color="text.secondary">
+                        {isLoading
+                          ? "Loading..."
+                          : hasError
+                            ? "Progress unavailable"
+                            : `${mastered} of ${entries.length} mastered`}
+                      </Typography>
+                      {!isLoading && !hasError && (
+                        <Typography variant="caption" sx={{ fontWeight: 700 }}>
+                          {percent}%
+                        </Typography>
+                      )}
+                    </Stack>
+                    {!hasError && (
+                      <LinearProgress
+                        variant={isLoading ? "indeterminate" : "determinate"}
+                        value={percent}
+                        aria-label={`${course.name} mastered progress`}
+                        sx={{ height: 6, borderRadius: 1 }}
+                      />
                     )}
                   </Stack>
-                  {!overview?.error && (
-                    <LinearProgress
-                      variant={overview ? "determinate" : "indeterminate"}
-                      value={percent}
-                      aria-label={`${option.label} mastered progress`}
-                      sx={{ height: 6, borderRadius: 1 }}
-                    />
-                  )}
-                </Stack>
-                <Typography
-                  variant="body2"
-                  sx={{
-                    display: { xs: "none", sm: "block" },
-                    color:
-                      overview && !overview.error && ready > 0
-                        ? "warning.main"
-                        : "text.secondary",
-                    fontWeight: 700,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {status}
-                </Typography>
-                <Button
-                  variant={ready > 0 ? "contained" : "outlined"}
-                  size="small"
-                  startIcon={
-                    loadingGroup === option.key ? (
-                      <CircularProgress size={16} color="inherit" />
-                    ) : (
-                      <PlayArrowRounded />
-                    )
-                  }
-                  aria-label={`Review ${option.label}`}
-                  disabled={Boolean(loadingGroup)}
-                  onClick={() => void startReview(option.key)}
-                  sx={{
-                    minWidth: 100,
-                    gridColumn: { xs: 2, sm: "auto" },
-                    gridRow: { xs: 1, sm: "auto" },
-                  }}
-                >
-                  Review
-                </Button>
-              </Box>
+                  <Typography
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{
+                      whiteSpace: "nowrap",
+                      gridColumn: { xs: 2, sm: "auto" },
+                      gridRow: { xs: 1, sm: "auto" },
+                    }}
+                  >
+                    {isLoading
+                      ? "Loading..."
+                      : hasError
+                        ? "Unavailable"
+                        : `${ready} ready`}
+                  </Typography>
+                </Box>
+              );
+            })}
+          </Box>
+        )}
+      </Box>
+
+      <Dialog
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        aria-labelledby="choose-courses-title"
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+      >
+        <SearchableDialogHeader
+          title="Choose courses"
+          titleId="choose-courses-title"
+          searchLabel="Search courses"
+          value={courseSearch}
+          onChange={setCourseSearch}
+          open={courseSearchOpen}
+          onOpenChange={setCourseSearchOpen}
+        />
+        <ScrollFadeDialogContent contentKey={pickerOpen ? courseSearch : null}>
+          {filteredCourses.length === 0 && (
+            <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+              No courses match your search.
+            </Typography>
+          )}
+          {filteredCourses.map((course) => {
+            const groupCount = getCourseGroupKeys(
+              [course.id],
+              contentOptions,
+              userCourses,
+              assignments,
+            ).length;
+            return (
+              <FormControlLabel
+                key={course.id}
+                sx={{ display: "flex", alignItems: "flex-start" }}
+                control={
+                  <Checkbox
+                    checked={draftCourseIds.includes(course.id)}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setDraftCourseIds((current) =>
+                        checked
+                          ? [...current, course.id]
+                          : current.filter((id) => id !== course.id),
+                      );
+                    }}
+                  />
+                }
+                label={
+                  <Box sx={{ pt: 1 }}>
+                    <Typography>{course.name}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {groupCount} group{groupCount === 1 ? "" : "s"}
+                    </Typography>
+                  </Box>
+                }
+              />
             );
           })}
-        </Box>
-      </Box>
+        </ScrollFadeDialogContent>
+        <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
+          <Button onClick={() => setPickerOpen(false)}>Cancel</Button>
+          <Button
+            variant="contained"
+            onClick={() => {
+              setSelectedCourseIds(draftCourseIds);
+              setMissingWarningDismissed(false);
+              setPickerOpen(false);
+            }}
+          >
+            Apply
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 }

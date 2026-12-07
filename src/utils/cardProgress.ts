@@ -1,4 +1,10 @@
-import type { Card, GroupProgress, ProgressEntry } from "../types";
+import type {
+  Card,
+  GroupProgress,
+  LibraryRow,
+  ProgressEntry,
+  ProgressMap,
+} from "../types";
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -25,6 +31,35 @@ export const LEARNING_STAGES = [
 ] as const;
 
 export const MASTERED_STAGE = LEARNING_STAGES.length - 1;
+
+export function getLibraryProgress(
+  groups: string[],
+  rows: LibraryRow[],
+  builtInCounts: Record<string, number>,
+  builtInGroups: readonly string[],
+) {
+  let count = 0;
+  let totalStage = 0;
+  for (const group of groups) {
+    const groupRows = rows.filter((row) => row.content.group === group);
+    const groupCount =
+      groupRows.length ||
+      (builtInGroups.includes(group) ? builtInCounts[group] : 0);
+    if (groupCount === undefined) return undefined;
+    count += groupCount;
+    totalStage += groupRows.reduce(
+      (total, row) =>
+        total + Math.max(0, Math.min(MASTERED_STAGE, row.progress.stage)),
+      0,
+    );
+  }
+  const averageStage = count ? totalStage / count : 0;
+  return {
+    count,
+    averageStage,
+    progressPercent: Math.floor((averageStage / MASTERED_STAGE) * 100),
+  };
+}
 
 export function gradeProgress(
   entry: ProgressEntry,
@@ -73,6 +108,61 @@ export function countStages(progress: GroupProgress) {
     }
     return counts;
   }, Array<number>(LEARNING_STAGES.length).fill(0));
+}
+
+export function getSessionCardProgress(
+  card: Card,
+  progress: ProgressMap,
+  fallbackGroup: string,
+) {
+  return progress[card.group ?? fallbackGroup]?.[card.text];
+}
+
+export function countSessionStages(
+  cards: Card[],
+  progress: ProgressMap,
+  fallbackGroup: string,
+) {
+  const counts = Array<number>(LEARNING_STAGES.length).fill(0);
+  for (const card of cards) {
+    const stage = getSessionCardProgress(card, progress, fallbackGroup)?.stage;
+    if (stage !== undefined && stage >= 0 && stage <= MASTERED_STAGE) {
+      counts[stage] += 1;
+    }
+  }
+  return counts;
+}
+
+export function getNextSessionCard(
+  cards: Card[],
+  progress: ProgressMap,
+  fallbackGroup: string,
+  now: number,
+) {
+  let nextCard: Card | null = null;
+  let nextStage = MASTERED_STAGE;
+  for (const card of cards) {
+    const entry = getSessionCardProgress(card, progress, fallbackGroup);
+    if (entry && entry.stage < nextStage && entry.review <= now) {
+      nextCard = card;
+      nextStage = entry.stage;
+    }
+  }
+  return nextCard;
+}
+
+export function getSessionNextDueTimestamp(
+  cards: Card[],
+  progress: ProgressMap,
+  fallbackGroup: string,
+) {
+  let nextTime: number | null = null;
+  for (const card of cards) {
+    const entry = getSessionCardProgress(card, progress, fallbackGroup);
+    if (!entry || entry.stage >= MASTERED_STAGE) continue;
+    if (nextTime === null || entry.review < nextTime) nextTime = entry.review;
+  }
+  return nextTime;
 }
 
 export function getCompletePercent(cards: Card[], progress: GroupProgress) {

@@ -7,7 +7,9 @@ import {
 } from "@mui/icons-material";
 import {
   Box,
+  Button,
   Card,
+  CircularProgress,
   Collapse,
   IconButton,
   Stack,
@@ -15,59 +17,114 @@ import {
   useMediaQuery,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getStageBadgeColor, StatusBadge } from "../components/StatusBadge";
+import { TimedAlert } from "../components/TimedAlert";
+import {
+  DEFAULT_COURSES,
+  getCourseGroupKeys,
+  getCourseGroups,
+  getLibraryCourses,
+  UNASSIGNED_COURSE_ID,
+} from "../db";
 import { useLearningSession } from "../hooks/useLearningSession";
+import { useScrollFades } from "../hooks/useScrollFades";
 import { useAppStore } from "../store/useAppStore";
 import {
-  countStages,
+  countSessionStages,
   formatReviewWait,
   getAnswerText,
-  getNextDueTimestamp,
+  getSessionCardProgress,
+  getSessionNextDueTimestamp,
   getStageName,
   LEARNING_STAGES,
 } from "../utils/cardProgress";
 
-function useScrollFades(contentKey: string | null) {
-  const elementRef = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ top: false, bottom: false });
-  const updateEdges = () => {
-    const element = elementRef.current;
-    if (!element) return;
-
-    const canScroll = element.scrollHeight > element.clientHeight + 1;
-    const top = canScroll && element.scrollTop > 1;
-    const bottom =
-      canScroll &&
-      element.scrollTop + element.clientHeight < element.scrollHeight - 1;
-    setEdges((current) =>
-      current.top === top && current.bottom === bottom
-        ? current
-        : { top, bottom },
-    );
-  };
+export function LearnScreen() {
+  const navigate = useNavigate();
+  const ready = useAppStore((state) => state.learningSessionReady);
+  const selectedCourseIds = useAppStore((state) => state.selectedCourseIds);
+  const contentOptions = useAppStore((state) => state.contentOptions);
+  const loadLearningGroups = useAppStore((state) => state.loadLearningGroups);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [restoreErrorVisible, setRestoreErrorVisible] = useState(false);
 
   useEffect(() => {
-    const element = elementRef.current;
-    if (!element) return;
-
-    const observer = new ResizeObserver(updateEdges);
-    observer.observe(element);
-    if (element.firstElementChild) observer.observe(element.firstElementChild);
-    element.addEventListener("scroll", updateEdges, { passive: true });
-    updateEdges();
-
+    if (ready) return;
+    let active = true;
+    void Promise.all([getLibraryCourses(), getCourseGroups()])
+      .then(async ([courses, assignments]) => {
+        if (!active) return;
+        const availableCourses = new Set([
+          ...DEFAULT_COURSES.map((course) => course.id),
+          UNASSIGNED_COURSE_ID,
+          ...courses.map((course) => course.id),
+        ]);
+        if (selectedCourseIds.some((id) => !availableCourses.has(id))) {
+          throw new Error(
+            "Some selected courses are no longer available. Update your selection on Home.",
+          );
+        }
+        const groups = getCourseGroupKeys(
+          selectedCourseIds,
+          contentOptions,
+          courses,
+          assignments,
+        );
+        await loadLearningGroups(groups);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setRestoreError(
+            error instanceof Error
+              ? error.message
+              : "Unable to restore the learning session.",
+          );
+          setRestoreErrorVisible(true);
+        }
+      });
     return () => {
-      observer.disconnect();
-      element.removeEventListener("scroll", updateEdges);
+      active = false;
     };
-  }, [contentKey]);
+  }, [ready, selectedCourseIds, contentOptions, loadLearningGroups]);
 
-  return { elementRef, edges, updateEdges };
+  if (!ready) {
+    return (
+      <Stack
+        spacing={2}
+        sx={{
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: "50vh",
+        }}
+      >
+        {restoreError ? (
+          <>
+            {restoreErrorVisible && (
+              <TimedAlert
+                severity="error"
+                message={restoreError}
+                onClose={() => setRestoreErrorVisible(false)}
+              />
+            )}
+            <Button onClick={() => navigate("/")}>Back to home</Button>
+          </>
+        ) : (
+          <>
+            <CircularProgress aria-label="Loading learning session" />
+            <Typography color="text.secondary">
+              Loading your courses...
+            </Typography>
+          </>
+        )}
+      </Stack>
+    );
+  }
+  return <LearningSessionScreen />;
 }
 
-export function LearnScreen() {
+function LearningSessionScreen() {
   const navigate = useNavigate();
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const cards = useAppStore((state) => state.cards);
@@ -76,23 +133,24 @@ export function LearnScreen() {
   const isLeftHanded = useAppStore((state) => state.isLeftHanded);
   const now = useAppStore((state) => state.now);
   const progress = useAppStore((state) => state.progress);
-  const currentGroupProgress = progress[currentGroup];
   const stageCounts = useMemo(
-    () => countStages(currentGroupProgress),
-    [currentGroupProgress],
+    () => countSessionStages(cards, progress, currentGroup),
+    [cards, progress, currentGroup],
   );
   const nextDueTimestamp = useMemo(
-    () => getNextDueTimestamp(cards, currentGroupProgress),
-    [cards, currentGroupProgress],
+    () => getSessionNextDueTimestamp(cards, progress, currentGroup),
+    [cards, progress, currentGroup],
   );
   const learning = useLearningSession({ nextDueTimestamp });
 
   const waitingMessage =
-    nextDueTimestamp === null
-      ? "All cards mastered 🎉"
-      : `Next review in ${formatReviewWait(nextDueTimestamp - now)}`;
+    cards.length === 0
+      ? "No cards in selected courses"
+      : nextDueTimestamp === null
+        ? "All cards mastered 🎉"
+        : `Next review in ${formatReviewWait(nextDueTimestamp - now)}`;
   const currentStage = currentCard
-    ? (currentGroupProgress[currentCard.text]?.stage ?? 0)
+    ? (getSessionCardProgress(currentCard, progress, currentGroup)?.stage ?? 0)
     : null;
   const feedbackLabel =
     learning.resultClass === "correct"
@@ -112,7 +170,9 @@ export function LearnScreen() {
   const [revealedAnswerText, setRevealedAnswerText] = useState<string | null>(
     null,
   );
-  const promptScroll = useScrollFades(currentCard?.text ?? null);
+  const promptScroll = useScrollFades(
+    currentCard ? JSON.stringify([currentCard.group, currentCard.text]) : null,
+  );
   const answerScroll = useScrollFades(revealedAnswerText);
   useEffect(() => {
     if (feedbackLabel) setLastFeedbackLabel(feedbackLabel);
@@ -354,7 +414,8 @@ export function LearnScreen() {
                 flexShrink: 0,
               }}
             >
-              {currentCard?.text || "🎉 Great job!"}
+              {currentCard?.text ||
+                (cards.length === 0 ? "No cards yet" : "🎉 Great job!")}
             </Typography>
             {!currentCard && (
               <Typography color="text.secondary" sx={{ mt: 2 }}>

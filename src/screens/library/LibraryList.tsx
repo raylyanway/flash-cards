@@ -3,6 +3,7 @@ import {
   ArrowBackRounded,
   ChevronRightRounded,
   CloseRounded,
+  CollectionsBookmarkRounded,
   CreateNewFolderRounded,
   DeleteOutlineRounded,
   EditRounded,
@@ -12,12 +13,14 @@ import {
   RestartAltRounded,
   SearchRounded,
   SortRounded,
+  StopRounded,
   TaskAltRounded,
+  VolumeUpRounded,
 } from "@mui/icons-material";
 import { TextField, useMediaQuery } from "@mui/material";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import CircularProgress from "@mui/material/CircularProgress";
 import Collapse from "@mui/material/Collapse";
 import Dialog from "@mui/material/Dialog";
@@ -25,6 +28,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import List from "@mui/material/List";
@@ -32,27 +36,49 @@ import ListItem from "@mui/material/ListItem";
 import ListItemButton from "@mui/material/ListItemButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
+import { alpha } from "@mui/material/styles";
 import * as React from "react";
+import {
+  ScrollFadeDialogContent,
+  SearchableDialogHeader,
+} from "../../components/SearchableDialogParts";
 import { getStageBadgeColor, StatusBadge } from "../../components/StatusBadge";
+import { TimedAlert } from "../../components/TimedAlert";
 import {
   addLibraryCard,
   createLibraryGroup,
   DEFAULT_CONTENT,
+  DEFAULT_COURSES,
+  deleteLibraryCourse,
   deleteLibraryRows,
   editLibraryCard,
+  getCourseGroups,
   getGroupOverviewProgress,
+  getLibraryCourses,
   getLibraryRows,
   importLibraryRows,
   initializeGroupContent,
+  saveLibraryCourse,
+  UNASSIGNED_COURSE_ID,
 } from "../../db";
 import { useAppStore } from "../../store/useAppStore";
-import type { LibraryRow, ProgressMap } from "../../types";
-import { getStageName, MASTERED_STAGE } from "../../utils/cardProgress";
+import type {
+  CourseGroup,
+  LibraryCourse,
+  LibraryRow,
+  ProgressMap,
+} from "../../types";
+import {
+  getLibraryProgress,
+  getStageName,
+  MASTERED_STAGE,
+} from "../../utils/cardProgress";
 import {
   createCsvFromLibrary,
   downloadCsv,
   parseLibraryCsv,
 } from "../../utils/csv";
+import { speakWord } from "../../utils/speech";
 
 type SortOrder = "default" | "text-asc" | "text-desc" | "stage";
 
@@ -85,17 +111,17 @@ function LibraryAlert({
       timeout={reduceMotion ? 0 : 300}
       unmountOnExit
     >
-      <Alert
+      <TimedAlert
         severity={severity}
         onClose={onClose}
+        active={Boolean(message)}
+        message={(message ?? lastMessage ?? "").replace(/\.$/, "")}
         sx={{
           mb: 1,
           opacity: message ? 1 : 0,
           transition: reduceMotion ? "none" : "opacity 300ms ease",
         }}
-      >
-        {(message ?? lastMessage ?? "").replace(/\.$/, "")}
-      </Alert>
+      />
     </Collapse>
   );
 }
@@ -133,13 +159,35 @@ export function LibraryList() {
   );
 
   const importInputRef = React.useRef<HTMLInputElement | null>(null);
+  const courseNameRef = React.useRef<HTMLInputElement | null>(null);
+  const speechIdRef = React.useRef(0);
+  const speakingRowRef = React.useRef<string | null>(null);
   const [rows, setRows] = React.useState<LibraryRow[]>([]);
   const [builtInCounts, setBuiltInCounts] = React.useState<
     Record<string, number>
   >({});
+  const [courses, setCourses] = React.useState<LibraryCourse[]>([]);
+  const [courseGroups, setCourseGroups] = React.useState<CourseGroup[]>([]);
+  const [areCoursesLoading, setAreCoursesLoading] = React.useState(true);
+  const [selectedCourse, setSelectedCourse] = React.useState<string | null>(
+    null,
+  );
+  const [courseSearch, setCourseSearch] = React.useState("");
+  const [isCourseDialogOpen, setIsCourseDialogOpen] = React.useState(false);
+  const [isDeleteCourseOpen, setIsDeleteCourseOpen] = React.useState(false);
+  const [editingCourse, setEditingCourse] = React.useState<string | null>(null);
+  const [courseName, setCourseName] = React.useState("");
+  const [courseGroupSearch, setCourseGroupSearch] = React.useState("");
+  const [courseGroupSearchOpen, setCourseGroupSearchOpen] =
+    React.useState(false);
+  const [courseSelection, setCourseSelection] = React.useState<string[]>([]);
+  const [courseError, setCourseError] = React.useState<string | null>(null);
+  const [isSavingCourse, setIsSavingCourse] = React.useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
-  const [isResetDialogOpen, setIsResetDialogOpen] = React.useState(false);
+  const [pendingProgressStage, setPendingProgressStage] = React.useState<
+    number | null
+  >(null);
   const [isCreateGroupOpen, setIsCreateGroupOpen] = React.useState(false);
   const [groupName, setGroupName] = React.useState("");
   const [groupError, setGroupError] = React.useState<string | null>(null);
@@ -155,7 +203,9 @@ export function LibraryList() {
   const [isImporting, setIsImporting] = React.useState(false);
   const [isUpdatingSelection, setIsUpdatingSelection] = React.useState(false);
   const [selectedGroup, setSelectedGroup] = React.useState<string | null>(null);
+  const [speakingRow, setSpeakingRow] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState("");
+  const [groupSearch, setGroupSearch] = React.useState("");
   const [sortOrder, setSortOrder] = React.useState<SortOrder>("default");
   const sortIndex = SORT_OPTIONS.findIndex(
     (option) => option.value === sortOrder,
@@ -199,6 +249,55 @@ export function LibraryList() {
     }
     return matches;
   }, [rows, search, selectedGroup, sortOrder]);
+  const allCourses: LibraryCourse[] = [
+    ...DEFAULT_COURSES,
+    { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
+    ...courses,
+  ];
+  const selectedCourseOption = allCourses.find(
+    (course) => course.id === selectedCourse,
+  );
+  const builtInCourse = DEFAULT_COURSES.find(
+    (course) => course.id === selectedCourse,
+  );
+  const courseForGroup = (group: string) =>
+    DEFAULT_COURSES.find((course) => course.groups.some((key) => key === group))
+      ?.id ??
+    courseGroups.find((entry) => entry.group === group)?.courseId ??
+    UNASSIGNED_COURSE_ID;
+  const courseHasGroup = (courseId: string | null, group: string) => {
+    if (DEFAULT_CONTENT.some((option) => option.key === group)) {
+      return (
+        DEFAULT_COURSES.some(
+          (course) =>
+            course.id === courseId &&
+            course.groups.some((key) => key === group),
+        ) ||
+        courses.some(
+          (course) =>
+            course.id === courseId && course.builtInGroups?.includes(group),
+        )
+      );
+    }
+    return courseForGroup(group) === courseId;
+  };
+  const filteredCourses = allCourses.filter((course) =>
+    course.name
+      .toLocaleLowerCase()
+      .includes(courseSearch.trim().toLocaleLowerCase()),
+  );
+  const filteredCourseOptions = contentOptions.filter((option) =>
+    option.label
+      .toLocaleLowerCase()
+      .includes(courseGroupSearch.trim().toLocaleLowerCase()),
+  );
+  const filteredGroups = contentOptions.filter(
+    (option) =>
+      courseHasGroup(selectedCourse, option.key) &&
+      option.label
+        .toLocaleLowerCase()
+        .includes(groupSearch.trim().toLocaleLowerCase()),
+  );
   const selectedGroupOption = contentOptions.find(
     (option) => option.key === selectedGroup,
   );
@@ -216,8 +315,38 @@ export function LibraryList() {
     filteredRows.length > 0 && selectedFilteredCount === filteredRows.length;
   const removableRows = selectedRows.filter((row) => !row.isBuiltIn);
 
+  React.useEffect(() => {
+    return () => {
+      speechIdRef.current += 1;
+      if (speakingRowRef.current !== null && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+      speakingRowRef.current = null;
+    };
+  }, [selectedGroup]);
+
+  const togglePronunciation = (row: LibraryRow) => {
+    const rowKey = getRowKey(row);
+    const speechId = ++speechIdRef.current;
+    if (speakingRowRef.current === rowKey) {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      speakingRowRef.current = null;
+      setSpeakingRow(null);
+      return;
+    }
+    speakingRowRef.current = rowKey;
+    setSpeakingRow(rowKey);
+    speakWord(row.content.text, () => {
+      if (speechId === speechIdRef.current) {
+        speakingRowRef.current = null;
+        setSpeakingRow(null);
+      }
+    });
+  };
+
   const openGroup = async (group: string) => {
     setSelectedGroup(group);
+    setSpeakingRow(null);
     setSearch("");
     setSelectedRowKeys(new Set());
     setError(null);
@@ -262,18 +391,6 @@ export function LibraryList() {
   };
 
   React.useEffect(() => {
-    if (!error) return;
-    const timer = window.setTimeout(() => setError(null), 5_000);
-    return () => window.clearTimeout(timer);
-  }, [error]);
-
-  React.useEffect(() => {
-    if (!message) return;
-    const timer = window.setTimeout(() => setMessage(null), 5_000);
-    return () => window.clearTimeout(timer);
-  }, [message]);
-
-  React.useEffect(() => {
     let active = true;
 
     getLibraryRows(progress)
@@ -295,6 +412,105 @@ export function LibraryList() {
       active = false;
     };
   }, [progress]);
+
+  React.useEffect(() => {
+    let active = true;
+    Promise.all([getLibraryCourses(), getCourseGroups()])
+      .then(([storedCourses, storedGroups]) => {
+        if (active) {
+          setCourses(storedCourses);
+          setCourseGroups(storedGroups);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setError(
+            loadError instanceof Error ? loadError.message : String(loadError),
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setAreCoursesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const refreshCourses = async () => {
+    const [storedCourses, storedGroups] = await Promise.all([
+      getLibraryCourses(),
+      getCourseGroups(),
+    ]);
+    setCourses(storedCourses);
+    setCourseGroups(storedGroups);
+  };
+
+  const openCourseDialog = (course: LibraryCourse | null) => {
+    setEditingCourse(course?.id ?? null);
+    setCourseName(course?.name ?? "");
+    setCourseGroupSearch("");
+    setCourseGroupSearchOpen(false);
+    setCourseSelection(
+      course
+        ? [
+            ...(course.builtInGroups ?? []),
+            ...courseGroups
+              .filter((entry) => entry.courseId === course.id)
+              .map((entry) => entry.group),
+          ]
+        : [],
+    );
+    setCourseError(null);
+    setIsCourseDialogOpen(true);
+  };
+
+  const saveCourse = async (event: React.SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSavingCourse) return;
+    setIsSavingCourse(true);
+    setCourseError(null);
+    try {
+      await saveLibraryCourse(editingCourse, courseName, courseSelection);
+      await refreshCourses();
+      setIsCourseDialogOpen(false);
+      setMessage(editingCourse ? "Course updated" : "Course created");
+    } catch (saveError) {
+      setCourseGroupSearchOpen(false);
+      setCourseGroupSearch("");
+      setCourseError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Unable to save course",
+      );
+      window.requestAnimationFrame(() => courseNameRef.current?.focus());
+    } finally {
+      setIsSavingCourse(false);
+    }
+  };
+
+  const removeCourse = async () => {
+    if (!selectedCourse || isSavingCourse) return;
+    setIsSavingCourse(true);
+    try {
+      await deleteLibraryCourse(selectedCourse);
+      await refreshCourses();
+      setIsDeleteCourseOpen(false);
+      setSelectedCourse(null);
+      setGroupSearch("");
+      setError(null);
+      setMessage("Course deleted. Custom groups were moved to My Groups.");
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Unable to delete course.",
+      );
+      setIsDeleteCourseOpen(false);
+    } finally {
+      setIsSavingCourse(false);
+    }
+  };
 
   React.useEffect(() => {
     let active = true;
@@ -338,7 +554,7 @@ export function LibraryList() {
   const updateSelectedProgress = async (stage: number) => {
     if (selectedRows.length === 0 || isUpdatingSelection) return;
     const isMastering = stage === MASTERED_STAGE;
-    setIsResetDialogOpen(false);
+    setPendingProgressStage(null);
     setError(null);
     setMessage(null);
     setIsUpdatingSelection(true);
@@ -393,7 +609,7 @@ export function LibraryList() {
     }
   };
 
-  const createGroup = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createGroup = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isCreatingGroup) return;
     if (!groupName.trim()) {
@@ -403,8 +619,10 @@ export function LibraryList() {
     setGroupError(null);
     setIsCreatingGroup(true);
     try {
-      await createLibraryGroup(groupName);
+      if (!selectedCourse) throw new Error("Select a course first.");
+      await createLibraryGroup(groupName, selectedCourse);
       await refreshContentOptions(currentGroup);
+      await refreshCourses();
       setIsCreateGroupOpen(false);
       setError(null);
       setMessage("Group created");
@@ -443,7 +661,7 @@ export function LibraryList() {
     setEditingRow(null);
   };
 
-  const saveEditedCard = async (event: React.FormEvent<HTMLFormElement>) => {
+  const saveEditedCard = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const group = isAddDialogOpen ? selectedGroup : editingRow?.content.group;
     if (!group || isBuiltInGroup || isUpdatingSelection) return;
@@ -555,6 +773,7 @@ export function LibraryList() {
         !options.some((option) => option.key === selectedGroup)
       ) {
         setSelectedGroup(null);
+        setSpeakingRow(null);
         setSearch("");
       }
       setSelectedRowKeys(new Set());
@@ -593,7 +812,11 @@ export function LibraryList() {
         DEFAULT_CONTENT.map((option) => option.key),
       );
       setIsImporting(true);
-      const importedProgress = await importLibraryRows(importedRows);
+      const importedProgress = await importLibraryRows(
+        importedRows,
+        selectedCourse ?? undefined,
+      );
+      await refreshCourses();
       await setProgress(importedProgress);
       if (importedRows.some((row) => row.group === currentGroup)) {
         await loadGroupData(currentGroup);
@@ -621,6 +844,21 @@ export function LibraryList() {
     }
   };
 
+  const activeSearch =
+    selectedCourse === null
+      ? courseSearch
+      : selectedGroup === null
+        ? groupSearch
+        : search;
+  const updateSearch = (value: string) => {
+    if (selectedCourse === null) setCourseSearch(value);
+    else if (selectedGroup === null) setGroupSearch(value);
+    else {
+      setSearch(value);
+      setSelectedRowKeys(new Set());
+    }
+  };
+
   return (
     <>
       <Stack
@@ -639,12 +877,19 @@ export function LibraryList() {
           spacing={1}
           sx={{ alignItems: "center", minWidth: 0 }}
         >
-          {selectedGroup !== null && (
+          {selectedCourse !== null && (
             <IconButton
-              aria-label="Back to groups"
+              aria-label={
+                selectedGroup !== null ? "Back to groups" : "Back to courses"
+              }
               disabled={isLoading || isImporting || isUpdatingSelection}
               onClick={() => {
-                setSelectedGroup(null);
+                if (selectedGroup !== null) setSelectedGroup(null);
+                else {
+                  setSelectedCourse(null);
+                  setGroupSearch("");
+                }
+                setSpeakingRow(null);
                 setSearch("");
                 setSelectedRowKeys(new Set());
                 setError(null);
@@ -659,49 +904,55 @@ export function LibraryList() {
             variant="h6"
             sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
           >
-            {selectedGroupOption?.label ?? "Groups"}
+            {selectedGroupOption?.label ??
+              selectedCourseOption?.name ??
+              "Courses"}
           </Typography>
         </Stack>
-        {selectedGroup !== null && (
-          <TextField
-            size="small"
-            label="Search cards"
-            placeholder="Text or answer"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setSelectedRowKeys(new Set());
-            }}
-            sx={{
-              width: { xs: "100%", sm: "auto" },
-              flex: { sm: "1 1 220px" },
-              minWidth: { xs: 0, sm: 200 },
-            }}
-            slotProps={{
-              input: {
-                startAdornment: (
-                  <InputAdornment position="start">
-                    <SearchRounded fontSize="small" />
-                  </InputAdornment>
-                ),
-                endAdornment: search && (
-                  <InputAdornment position="end">
-                    <IconButton
-                      aria-label="Clear search"
-                      size="small"
-                      onClick={() => {
-                        setSearch("");
-                        setSelectedRowKeys(new Set());
-                      }}
-                    >
-                      <CloseRounded fontSize="small" />
-                    </IconButton>
-                  </InputAdornment>
-                ),
-              },
-            }}
-          />
-        )}
+        <TextField
+          size="small"
+          label={
+            selectedCourse === null
+              ? "Search courses"
+              : selectedGroup === null
+                ? "Search groups"
+                : "Search cards"
+          }
+          placeholder={
+            selectedCourse === null
+              ? "Course name"
+              : selectedGroup === null
+                ? "Group name"
+                : "Text or answer"
+          }
+          value={activeSearch}
+          onChange={(event) => updateSearch(event.target.value)}
+          sx={{
+            width: { xs: "100%", sm: "auto" },
+            flex: { sm: "1 1 220px" },
+            minWidth: { xs: 0, sm: 200 },
+          }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchRounded fontSize="small" />
+                </InputAdornment>
+              ),
+              endAdornment: activeSearch && (
+                <InputAdornment position="end">
+                  <IconButton
+                    aria-label="Clear search"
+                    size="small"
+                    onClick={() => updateSearch("")}
+                  >
+                    <CloseRounded fontSize="small" />
+                  </IconButton>
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
         <Stack
           direction="row"
           spacing={1}
@@ -713,9 +964,10 @@ export function LibraryList() {
             ml: { sm: "auto" },
           }}
         >
-          {selectedGroup === null && (
+          {selectedCourse === null && (
             <IconButton
-              aria-label="Add new group"
+              aria-label="Add new course"
+              title="Add new course"
               size="small"
               sx={{
                 width: 40,
@@ -724,16 +976,75 @@ export function LibraryList() {
                 borderColor: "divider",
                 borderRadius: 1,
               }}
-              disabled={isLoading || isImporting || isUpdatingSelection}
-              onClick={() => {
-                setGroupName("");
-                setGroupError(null);
-                setIsCreateGroupOpen(true);
-              }}
+              disabled={areCoursesLoading || isLoading}
+              onClick={() => openCourseDialog(null)}
             >
               <CreateNewFolderRounded fontSize="small" />
             </IconButton>
           )}
+          {selectedCourse !== null &&
+            selectedGroup === null &&
+            !builtInCourse && (
+              <IconButton
+                aria-label="Add new group"
+                title="Add new group"
+                size="small"
+                sx={{
+                  width: 40,
+                  height: 40,
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1,
+                }}
+                disabled={isLoading || isImporting || isUpdatingSelection}
+                onClick={() => {
+                  setGroupName("");
+                  setGroupError(null);
+                  setIsCreateGroupOpen(true);
+                }}
+              >
+                <CreateNewFolderRounded fontSize="small" />
+              </IconButton>
+            )}
+          {selectedGroup === null &&
+            selectedCourseOption &&
+            !builtInCourse &&
+            selectedCourse !== UNASSIGNED_COURSE_ID && (
+              <>
+                <IconButton
+                  aria-label="Edit course"
+                  title="Edit course"
+                  size="small"
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    border: 1,
+                    borderColor: "divider",
+                    borderRadius: 1,
+                  }}
+                  disabled={isSavingCourse}
+                  onClick={() => openCourseDialog(selectedCourseOption)}
+                >
+                  <EditRounded fontSize="small" />
+                </IconButton>
+                <IconButton
+                  aria-label="Delete course"
+                  title="Delete course"
+                  size="small"
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    border: 1,
+                    borderColor: "divider",
+                    borderRadius: 1,
+                  }}
+                  disabled={isSavingCourse}
+                  onClick={() => setIsDeleteCourseOpen(true)}
+                >
+                  <DeleteOutlineRounded fontSize="small" />
+                </IconButton>
+              </>
+            )}
           {selectedRows.length > 0 && (
             <>
               <IconButton
@@ -747,7 +1058,7 @@ export function LibraryList() {
                   borderRadius: 1,
                 }}
                 disabled={isImporting || isUpdatingSelection}
-                onClick={() => setIsResetDialogOpen(true)}
+                onClick={() => setPendingProgressStage(0)}
               >
                 <RestartAltRounded fontSize="small" />
               </IconButton>
@@ -762,7 +1073,7 @@ export function LibraryList() {
                   borderRadius: 1,
                 }}
                 disabled={isImporting || isUpdatingSelection}
-                onClick={() => void updateSelectedProgress(MASTERED_STAGE)}
+                onClick={() => setPendingProgressStage(MASTERED_STAGE)}
               >
                 <TaskAltRounded fontSize="small" />
               </IconButton>
@@ -802,23 +1113,26 @@ export function LibraryList() {
               )}
             </>
           )}
-          {selectedRows.length === 0 && !isBuiltInGroup && (
-            <IconButton
-              aria-label="Import CSV"
-              size="small"
-              sx={{
-                width: 40,
-                height: 40,
-                border: 1,
-                borderColor: "divider",
-                borderRadius: 1,
-              }}
-              disabled={isImporting || isUpdatingSelection}
-              onClick={() => setIsImportDialogOpen(true)}
-            >
-              <FileUploadRounded fontSize="small" />
-            </IconButton>
-          )}
+          {selectedCourse !== null &&
+            selectedRows.length === 0 &&
+            !builtInCourse &&
+            !isBuiltInGroup && (
+              <IconButton
+                aria-label="Import CSV"
+                size="small"
+                sx={{
+                  width: 40,
+                  height: 40,
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1,
+                }}
+                disabled={isImporting || isUpdatingSelection}
+                onClick={() => setIsImportDialogOpen(true)}
+              >
+                <FileUploadRounded fontSize="small" />
+              </IconButton>
+            )}
           {selectedGroup !== null &&
             selectedRows.length === 0 &&
             !isBuiltInGroup && (
@@ -866,6 +1180,174 @@ export function LibraryList() {
       </Stack>
 
       <Dialog
+        open={isCourseDialogOpen}
+        onClose={() => {
+          if (!isSavingCourse) setIsCourseDialogOpen(false);
+        }}
+        aria-labelledby="course-dialog-title"
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+      >
+        <Box
+          component="form"
+          noValidate
+          onSubmit={(event) => void saveCourse(event)}
+          sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}
+        >
+          <SearchableDialogHeader
+            title={editingCourse ? "Edit course" : "Add new course"}
+            titleId="course-dialog-title"
+            searchLabel="Search groups"
+            value={courseGroupSearch}
+            onChange={setCourseGroupSearch}
+            open={courseGroupSearchOpen}
+            onOpenChange={setCourseGroupSearchOpen}
+            disabled={isSavingCourse}
+            primaryField={
+              <TextField
+                autoFocus
+                required
+                fullWidth
+                size="small"
+                label="Course name"
+                inputRef={courseNameRef}
+                value={courseName}
+                disabled={isSavingCourse}
+                onChange={(event) => setCourseName(event.target.value)}
+              />
+            }
+          />
+          {courseError && (
+            <TimedAlert
+              severity="error"
+              message={courseError.replace(/\.$/, "")}
+              onClose={() => setCourseError(null)}
+              sx={(theme) => ({
+                mx: 3,
+                mb: 2,
+                flexShrink: 0,
+                ...theme.applyStyles("dark", {
+                  backgroundColor: theme.vars
+                    ? `rgba(${theme.vars.palette.error.mainChannel} / 0.24)`
+                    : alpha(theme.palette.error.main, 0.24),
+                  color: (theme.vars || theme).palette.text.primary,
+                  "& .MuiAlert-icon": {
+                    color: (theme.vars || theme).palette.error.main,
+                  },
+                }),
+              })}
+            />
+          )}
+          <ScrollFadeDialogContent
+            contentKey={isCourseDialogOpen ? courseGroupSearch : null}
+          >
+            {contentOptions.length > 0 && (
+              <Box>
+                {filteredCourseOptions.length === 0 && (
+                  <Typography color="text.secondary" variant="body2">
+                    No groups match your search.
+                  </Typography>
+                )}
+                {filteredCourseOptions.map((option) => {
+                  const isBuiltIn = DEFAULT_CONTENT.some(
+                    (content) => content.key === option.key,
+                  );
+                  const owner = allCourses.find(
+                    (course) => course.id === courseForGroup(option.key),
+                  );
+                  return (
+                    <FormControlLabel
+                      key={option.key}
+                      sx={{ display: "flex", alignItems: "flex-start" }}
+                      control={
+                        <Checkbox
+                          checked={courseSelection.includes(option.key)}
+                          disabled={isSavingCourse}
+                          onChange={(event) => {
+                            const checked = event.target.checked;
+                            setCourseSelection((current) =>
+                              checked
+                                ? [...current, option.key]
+                                : current.filter(
+                                    (group) => group !== option.key,
+                                  ),
+                            );
+                          }}
+                        />
+                      }
+                      label={
+                        <Box sx={{ pt: 1 }}>
+                          <Typography>{option.label}</Typography>
+                          {(isBuiltIn ||
+                            (owner && owner.id !== editingCourse)) && (
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
+                            >
+                              {isBuiltIn ? "Built-in" : owner?.name}
+                            </Typography>
+                          )}
+                        </Box>
+                      }
+                    />
+                  );
+                })}
+              </Box>
+            )}
+          </ScrollFadeDialogContent>
+          <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
+            <Button
+              disabled={isSavingCourse}
+              onClick={() => setIsCourseDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="contained" disabled={isSavingCourse}>
+              {editingCourse ? "Save" : "Create course"}
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
+
+      <Dialog
+        open={isDeleteCourseOpen}
+        onClose={() => {
+          if (!isSavingCourse) setIsDeleteCourseOpen(false);
+        }}
+        aria-labelledby="delete-course-title"
+        aria-describedby="delete-course-description"
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+      >
+        <DialogTitle id="delete-course-title">Delete course?</DialogTitle>
+        <DialogContent>
+          <Typography id="delete-course-description" color="text.secondary">
+            Delete {selectedCourseOption?.name}? Custom groups will move to My
+            Groups. Built-in groups will remain unchanged.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
+          <Button
+            autoFocus
+            disabled={isSavingCourse}
+            onClick={() => setIsDeleteCourseOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            disabled={isSavingCourse}
+            onClick={() => void removeCourse()}
+          >
+            Delete course
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog
         open={isCreateGroupOpen}
         onClose={() => {
           if (!isCreatingGroup) setIsCreateGroupOpen(false);
@@ -880,7 +1362,11 @@ export function LibraryList() {
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 1 }}>
               {groupError && (
-                <Alert severity="error">{groupError.replace(/\.$/, "")}</Alert>
+                <TimedAlert
+                  severity="error"
+                  message={groupError.replace(/\.$/, "")}
+                  onClose={() => setGroupError(null)}
+                />
               )}
               <TextField
                 autoFocus
@@ -926,7 +1412,11 @@ export function LibraryList() {
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 1 }}>
               {editError && (
-                <Alert severity="error">{editError.replace(/\.$/, "")}</Alert>
+                <TimedAlert
+                  severity="error"
+                  message={editError.replace(/\.$/, "")}
+                  onClose={() => setEditError(null)}
+                />
               )}
               <TextField
                 autoFocus
@@ -970,15 +1460,15 @@ export function LibraryList() {
       </Dialog>
 
       <Dialog
-        open={isResetDialogOpen}
-        onClose={() => setIsResetDialogOpen(false)}
-        aria-labelledby="reset-progress-title"
-        aria-describedby="reset-progress-description"
+        open={pendingProgressStage !== null}
+        onClose={() => setPendingProgressStage(null)}
+        aria-labelledby="update-progress-title"
+        aria-describedby="update-progress-description"
         maxWidth="xs"
         fullWidth
         slotProps={{ paper: { sx: { borderRadius: 2 } } }}
       >
-        <DialogTitle id="reset-progress-title" sx={{ pt: 3, pb: 1 }}>
+        <DialogTitle id="update-progress-title" sx={{ pt: 3, pb: 1 }}>
           <Stack direction="row" spacing={1.5} sx={{ alignItems: "center" }}>
             <Box
               sx={{
@@ -992,28 +1482,41 @@ export function LibraryList() {
                 flexShrink: 0,
               }}
             >
-              <RestartAltRounded />
+              {pendingProgressStage === MASTERED_STAGE ? (
+                <TaskAltRounded />
+              ) : (
+                <RestartAltRounded />
+              )}
             </Box>
             <Typography component="span" variant="h6" sx={{ fontWeight: 700 }}>
-              Reset progress?
+              {pendingProgressStage === MASTERED_STAGE
+                ? "Mark as mastered?"
+                : "Reset progress?"}
             </Typography>
           </Stack>
         </DialogTitle>
         <DialogContent>
-          <Typography id="reset-progress-description" color="text.secondary">
-            Reset progress for {selectedRows.length} selected card
-            {selectedRows.length === 1 ? "" : "s"}.
+          <Typography id="update-progress-description" color="text.secondary">
+            {pendingProgressStage === MASTERED_STAGE
+              ? `Mark ${selectedRows.length} selected card${selectedRows.length === 1 ? "" : "s"} as mastered.`
+              : `Reset progress for ${selectedRows.length} selected card${selectedRows.length === 1 ? "" : "s"}.`}
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
-          <Button autoFocus onClick={() => setIsResetDialogOpen(false)}>
+          <Button autoFocus onClick={() => setPendingProgressStage(null)}>
             Cancel
           </Button>
           <Button
             variant="contained"
-            onClick={() => void updateSelectedProgress(0)}
+            onClick={() => {
+              if (pendingProgressStage !== null) {
+                void updateSelectedProgress(pendingProgressStage);
+              }
+            }}
           >
-            Reset progress
+            {pendingProgressStage === MASTERED_STAGE
+              ? "Mark as mastered"
+              : "Reset progress"}
           </Button>
         </DialogActions>
       </Dialog>
@@ -1199,88 +1702,229 @@ export function LibraryList() {
         onClose={() => setMessage(null)}
       />
 
-      {isLoading || isImporting || isUpdatingSelection ? (
+      {isLoading || areCoursesLoading || isImporting || isUpdatingSelection ? (
         <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
           <CircularProgress aria-label="Loading library" />
         </Box>
-      ) : selectedGroup === null ? (
-        <List aria-label="Library groups" disablePadding>
-          {[true, false].map((builtIn) => {
-            const groups = contentOptions.filter(
-              (option) =>
-                DEFAULT_CONTENT.some(
-                  (content) => content.key === option.key,
-                ) === builtIn,
-            );
-            if (groups.length === 0) return null;
-            return (
-              <React.Fragment key={builtIn ? "built-in" : "imported"}>
-                <ListItem sx={{ px: 1.5, pt: 1.5, pb: 0.5 }}>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ fontWeight: 700 }}
-                  >
-                    {builtIn ? "Built-in" : "Imported"}
-                  </Typography>
-                </ListItem>
-                {groups.map((option) => {
-                  const storedCount = rows.filter(
-                    (row) => row.content.group === option.key,
-                  ).length;
-                  const count = builtIn
-                    ? storedCount || builtInCounts[option.key]
-                    : storedCount;
-                  return (
-                    <React.Fragment key={option.key}>
-                      <ListItemButton
-                        component="button"
-                        type="button"
-                        onClick={() => void openGroup(option.key)}
-                        sx={{
-                          width: "100%",
-                          minHeight: 48,
-                          px: 1.5,
-                          py: 1,
-                          gap: 1.5,
-                        }}
+      ) : selectedCourse === null ? (
+        filteredCourses.length === 0 ? (
+          <Typography sx={{ p: 2 }}>No courses match your search.</Typography>
+        ) : (
+          <List aria-label="Library courses" disablePadding>
+            {[
+              {
+                label: "Built-in",
+                courses: filteredCourses.filter((course) =>
+                  DEFAULT_COURSES.some((builtIn) => builtIn.id === course.id),
+                ),
+              },
+              {
+                label: "Your courses",
+                courses: filteredCourses.filter(
+                  (course) =>
+                    course.id !== UNASSIGNED_COURSE_ID &&
+                    !DEFAULT_COURSES.some(
+                      (builtIn) => builtIn.id === course.id,
+                    ),
+                ),
+              },
+              {
+                label: "Other groups",
+                courses: filteredCourses.filter(
+                  (course) => course.id === UNASSIGNED_COURSE_ID,
+                ),
+              },
+            ].map(
+              (section) =>
+                section.courses.length > 0 && (
+                  <React.Fragment key={section.label}>
+                    <ListItem sx={{ px: 1.5, pt: 1.5, pb: 0.5 }}>
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ fontWeight: 700 }}
                       >
-                        <FolderOutlined color="primary" fontSize="small" />
-                        <Box
+                        {section.label}
+                      </Typography>
+                    </ListItem>
+                    {section.courses.map((course) => {
+                      const courseOptions = contentOptions.filter((option) =>
+                        courseHasGroup(course.id, option.key),
+                      );
+                      const groupCount = courseOptions.length;
+                      const courseProgress = getLibraryProgress(
+                        courseOptions.map((option) => option.key),
+                        rows,
+                        builtInCounts,
+                        DEFAULT_CONTENT.map((option) => option.key),
+                      );
+                      return (
+                        <React.Fragment key={course.id}>
+                          <ListItemButton
+                            component="button"
+                            type="button"
+                            aria-label={`${course.name}, ${groupCount} group${groupCount === 1 ? "" : "s"}${courseProgress ? `, ${courseProgress.progressPercent}% overall progress` : ", progress unavailable"}`}
+                            onClick={() => {
+                              setSelectedCourse(course.id);
+                              setGroupSearch("");
+                              setError(null);
+                              setMessage(null);
+                            }}
+                            sx={{
+                              width: "100%",
+                              minHeight: 48,
+                              px: 1.5,
+                              py: 1,
+                              gap: 1.5,
+                            }}
+                          >
+                            <CollectionsBookmarkRounded
+                              color="primary"
+                              fontSize="small"
+                            />
+                            <Box
+                              sx={{
+                                flex: 1,
+                                minWidth: 0,
+                                display: "flex",
+                                flexWrap: "wrap",
+                                alignItems: "center",
+                                columnGap: 1,
+                              }}
+                            >
+                              <Typography
+                                sx={{
+                                  flex: "1 0 auto",
+                                  maxWidth: "100%",
+                                  fontWeight: 700,
+                                  overflowWrap: "anywhere",
+                                }}
+                              >
+                                {course.name}
+                              </Typography>
+                              {courseProgress ? (
+                                <StatusBadge
+                                  color={getStageBadgeColor(
+                                    courseProgress.averageStage,
+                                  )}
+                                  label={`${groupCount} group${groupCount === 1 ? "" : "s"}`}
+                                />
+                              ) : (
+                                <Typography
+                                  variant="body2"
+                                  color="text.secondary"
+                                  sx={{ whiteSpace: "nowrap" }}
+                                >
+                                  {groupCount} group
+                                  {groupCount === 1 ? "" : "s"}
+                                </Typography>
+                              )}
+                            </Box>
+                            <ChevronRightRounded color="action" />
+                          </ListItemButton>
+                          <Divider component="li" />
+                        </React.Fragment>
+                      );
+                    })}
+                  </React.Fragment>
+                ),
+            )}
+          </List>
+        )
+      ) : selectedGroup === null ? (
+        filteredGroups.length === 0 && groupSearch.trim() ? (
+          <Typography sx={{ p: 2 }}>No groups match your search.</Typography>
+        ) : filteredGroups.length === 0 ? (
+          <Typography sx={{ p: 2 }}>No groups in this course yet.</Typography>
+        ) : (
+          <List aria-label="Library groups" disablePadding>
+            {[true, false].map((builtIn) => {
+              const groups = filteredGroups.filter(
+                (option) =>
+                  DEFAULT_CONTENT.some(
+                    (content) => content.key === option.key,
+                  ) === builtIn,
+              );
+              if (groups.length === 0) return null;
+              return (
+                <React.Fragment key={builtIn ? "built-in" : "imported"}>
+                  <ListItem sx={{ px: 1.5, pt: 1.5, pb: 0.5 }}>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ fontWeight: 700 }}
+                    >
+                      {builtIn ? "Built-in" : "Imported"}
+                    </Typography>
+                  </ListItem>
+                  {groups.map((option) => {
+                    const groupProgress = getLibraryProgress(
+                      [option.key],
+                      rows,
+                      builtInCounts,
+                      DEFAULT_CONTENT.map((content) => content.key),
+                    );
+                    return (
+                      <React.Fragment key={option.key}>
+                        <ListItemButton
+                          component="button"
+                          type="button"
+                          onClick={() => void openGroup(option.key)}
+                          aria-label={
+                            !groupProgress
+                              ? option.label
+                              : `${option.label}, ${groupProgress.count} card${groupProgress.count === 1 ? "" : "s"}, ${groupProgress.progressPercent}% overall progress`
+                          }
                           sx={{
-                            flex: 1,
-                            minWidth: 0,
-                            display: "grid",
-                            gridTemplateColumns: "minmax(0, 1fr) auto",
-                            alignItems: "center",
-                            gap: 1,
+                            width: "100%",
+                            minHeight: 48,
+                            px: 1.5,
+                            py: 1,
+                            gap: 1.5,
                           }}
                         >
-                          <Typography
-                            sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
+                          <FolderOutlined color="primary" fontSize="small" />
+                          <Box
+                            sx={{
+                              flex: 1,
+                              minWidth: 0,
+                              display: "flex",
+                              flexWrap: "wrap",
+                              alignItems: "center",
+                              columnGap: 1,
+                              rowGap: 0,
+                            }}
                           >
-                            {option.label}
-                          </Typography>
-                          {count !== undefined && (
                             <Typography
-                              variant="body2"
-                              color="text.secondary"
-                              sx={{ whiteSpace: "nowrap" }}
+                              sx={{
+                                flex: "1 0 auto",
+                                maxWidth: "100%",
+                                fontWeight: 700,
+                                overflowWrap: "anywhere",
+                              }}
                             >
-                              {count} card{count === 1 ? "" : "s"}
+                              {option.label}
                             </Typography>
-                          )}
-                        </Box>
-                        <ChevronRightRounded color="action" />
-                      </ListItemButton>
-                      <Divider component="li" />
-                    </React.Fragment>
-                  );
-                })}
-              </React.Fragment>
-            );
-          })}
-        </List>
+                            {groupProgress && (
+                              <StatusBadge
+                                color={getStageBadgeColor(
+                                  groupProgress.averageStage,
+                                )}
+                                label={`${groupProgress.count} card${groupProgress.count === 1 ? "" : "s"}`}
+                              />
+                            )}
+                          </Box>
+                          <ChevronRightRounded color="action" />
+                        </ListItemButton>
+                        <Divider component="li" />
+                      </React.Fragment>
+                    );
+                  })}
+                </React.Fragment>
+              );
+            })}
+          </List>
+        )
       ) : rows.length === 0 ? (
         <Typography sx={{ p: 2 }}>
           No library rows yet. Import a CSV file to add content.
@@ -1343,73 +1987,87 @@ export function LibraryList() {
             const answers = formatValue(row.content.answers);
             const extraDetails = formatExtraDetails(row);
             const isSelected = selectedRowKeys.has(getRowKey(row));
+            const isSpeaking = speakingRow === getRowKey(row);
 
             return (
               <React.Fragment key={`${row.content.group}:${row.content.text}`}>
-                <ListItemButton
-                  component="button"
-                  type="button"
-                  role="checkbox"
-                  aria-checked={isSelected}
-                  aria-label={`Select ${row.content.text}`}
-                  selected={isSelected}
-                  onClick={() => toggleRowSelection(row, !isSelected)}
-                  sx={(theme) => ({
-                    display: "grid",
-                    gridTemplateColumns: "minmax(0, 1fr) auto",
-                    alignItems: "center",
-                    px: { xs: 1, sm: 1.5 },
-                    py: 1,
-                    columnGap: 2,
-                    rowGap: 0.5,
-                    width: "100%",
-                    borderLeft: "3px solid",
-                    borderColor: isSelected ? "primary.main" : "transparent",
-                    "&.Mui-selected": { bgcolor: "action.selected" },
-                    "&.Mui-selected:hover": {
-                      bgcolor: theme.palette.action.hover,
-                    },
-                  })}
-                >
-                  <Stack spacing={0.25} sx={{ minWidth: 0 }}>
-                    <Typography
-                      component="div"
-                      variant="subtitle1"
-                      sx={{
-                        fontWeight: 700,
-                        lineHeight: 1.3,
-                        overflowWrap: "anywhere",
-                      }}
+                <ListItem disablePadding>
+                  <ListItemButton
+                    component="button"
+                    type="button"
+                    role="checkbox"
+                    aria-checked={isSelected}
+                    aria-label={`Select ${row.content.text}`}
+                    selected={isSelected}
+                    onClick={() => toggleRowSelection(row, !isSelected)}
+                    sx={(theme) => ({
+                      display: "flex",
+                      flexWrap: "wrap",
+                      alignItems: "center",
+                      px: { xs: 1, sm: 1.5 },
+                      py: 1,
+                      columnGap: 2,
+                      rowGap: 0.5,
+                      width: "100%",
+                      borderLeft: "3px solid",
+                      borderColor: isSelected ? "primary.main" : "transparent",
+                      "&.Mui-selected": { bgcolor: "action.selected" },
+                      "&.Mui-selected:hover": {
+                        bgcolor: theme.palette.action.hover,
+                      },
+                    })}
+                  >
+                    <Stack
+                      spacing={0.25}
+                      sx={{ flex: "1 0 auto", minWidth: 0, maxWidth: "100%" }}
                     >
-                      {row.content.text}
-                    </Typography>
-                    {answers && (
                       <Typography
                         component="div"
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{ overflowWrap: "anywhere" }}
+                        variant="subtitle1"
+                        sx={{
+                          fontWeight: 700,
+                          lineHeight: 1.3,
+                          overflowWrap: "anywhere",
+                        }}
                       >
-                        {answers}
+                        {row.content.text}
                       </Typography>
-                    )}
-                    {extraDetails.length > 0 && (
-                      <Typography
-                        component="div"
-                        variant="caption"
-                        color="text.secondary"
-                        sx={{ overflowWrap: "anywhere" }}
-                      >
-                        {extraDetails.join(" · ")}
-                      </Typography>
-                    )}
-                  </Stack>
-                  <StatusBadge
-                    color={getStageBadgeColor(row.progress.stage)}
-                    label={getStageName(row.progress.stage)}
-                    ariaLabel={`Progress: ${getStageName(row.progress.stage)}`}
-                  />
-                </ListItemButton>
+                      {answers && (
+                        <Typography
+                          component="div"
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ overflowWrap: "anywhere" }}
+                        >
+                          {answers}
+                        </Typography>
+                      )}
+                      {extraDetails.length > 0 && (
+                        <Typography
+                          component="div"
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ overflowWrap: "anywhere" }}
+                        >
+                          {extraDetails.join(" · ")}
+                        </Typography>
+                      )}
+                    </Stack>
+                    <StatusBadge
+                      color={getStageBadgeColor(row.progress.stage)}
+                      label={getStageName(row.progress.stage)}
+                      ariaLabel={`Progress: ${getStageName(row.progress.stage)}`}
+                    />
+                  </ListItemButton>
+                  <IconButton
+                    aria-label={`${isSpeaking ? "Stop pronunciation of" : "Pronounce"} ${row.content.text}`}
+                    title={isSpeaking ? "Stop pronunciation" : "Pronounce text"}
+                    onClick={() => togglePronunciation(row)}
+                    sx={{ flexShrink: 0, mx: 0.5 }}
+                  >
+                    {isSpeaking ? <StopRounded /> : <VolumeUpRounded />}
+                  </IconButton>
+                </ListItem>
                 <Divider component="li" />
               </React.Fragment>
             );

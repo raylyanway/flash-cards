@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 300" width="180" height="300">
+  <g fill="#59937B">
+    <!-- Head -->
+    <circle cx="88" cy="40" r="21"/>
+
+    <!-- Torso & Left Arm (Seamless continuous silhouette with curved bottom hem) -->
+    <path d="M62 72 C45 77 41 112 41 154 C41 163 54 163 54 154 C54 126 56 105 60 96 L60 156 Q87 161 112 156 L112 135 L98 122 C94 117 95 110 100 107 L107 104 L103 87 L98 73 C95 72 93 72 91 72 L88 94 L83 72 C75 72 68 71 62 72 Z"/>
+
+    <!-- Tie Knot & Blade -->
+    <polygon points="84,73 91,73 90,79 85,79"/>
+    <polygon points="85,81 90,81 92,98 87.5,104 83,98"/>
+
+    <!-- Pants & Legs (Curved top matching the shirt gap) -->
+    <path d="M60 160 Q87 165 112 160 L115 274 C115 284 98 284 98 274 L90 198 L83 198 L75 274 C75 284 58 284 58 274 Z"/>
+
+    <!-- Soft-Serve Swirl & Rim -->
+    <path d="M94 69 C94 64 98 61 101 58 C100 55 103 52 106 50 C105 54 109 57 110 61 C112 64 113 67 113 69 Z"/>
+    <rect x="93" y="71" width="21" height="4" rx="2"/>
+
+    <!-- Ice Cream Cone (Partially behind hand) -->
+    <polygon points="95,77 112,77 103.5,112"/>
+
+    <!-- Right Forearm & Hand (Overlapping chest to hold cone) -->
+    <path d="M111 73 C121 77 137 106 141 117 C144 126 135 132 126 126 L104 112 C99 109 102 101 108 104 L122 112 C119 102 113 88 109 81 Z"/>
+  </g>
+</svg>

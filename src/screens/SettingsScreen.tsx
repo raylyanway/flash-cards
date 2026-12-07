@@ -20,8 +20,9 @@ import {
   Typography,
 } from "@mui/material";
 import { useColorScheme } from "@mui/material/styles";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "../components/PageHeader";
+import { TimedAlert } from "../components/TimedAlert";
 import { deleteAppDatabase } from "../db";
 import { useAppStore } from "../store/useAppStore";
 import type { ThemePreference } from "../types";
@@ -77,6 +78,24 @@ export function SettingsScreen() {
   const setIsLeftHanded = useAppStore((state) => state.setIsLeftHanded);
   const autoPronounce = useAppStore((state) => state.autoPronounce);
   const setAutoPronounce = useAppStore((state) => state.setAutoPronounce);
+  const [databaseAlert, setDatabaseAlert] = useState<{
+    severity: "success" | "error";
+    message: string;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem("flash-cards-database-reset")) {
+        window.sessionStorage.removeItem("flash-cards-database-reset");
+        setDatabaseAlert({
+          severity: "success",
+          message: "App database deleted.",
+        });
+      }
+    } catch {
+      return;
+    }
+  }, []);
 
   const handleDeleteDatabase = async () => {
     const confirmed = confirm(
@@ -86,13 +105,20 @@ export function SettingsScreen() {
 
     try {
       await deleteAppDatabase();
-      alert(
-        "App database deleted. The app will reload to recreate fresh storage.",
-      );
+      try {
+        window.sessionStorage.setItem("flash-cards-database-reset", "1");
+      } catch {
+        location.reload();
+        return;
+      }
       location.reload();
     } catch (error) {
       console.error("Unable to delete database:", error);
-      alert("Could not delete the database. Close other tabs and try again.");
+      setDatabaseAlert({
+        severity: "error",
+        message:
+          "Could not delete the database. Close other tabs and try again.",
+      });
     }
   };
 
@@ -103,6 +129,14 @@ export function SettingsScreen() {
         title="Settings"
         description="Adjust the experience to fit your device and your study habits."
       />
+      {databaseAlert && (
+        <TimedAlert
+          severity={databaseAlert.severity}
+          message={databaseAlert.message}
+          onClose={() => setDatabaseAlert(null)}
+          sx={{ mb: 2 }}
+        />
+      )}
 
       <Box sx={{ borderBottom: 1, borderColor: "divider" }}>
         <SettingsSection title="Appearance" icon={<PaletteRounded />}>
