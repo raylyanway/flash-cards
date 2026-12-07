@@ -20,6 +20,7 @@ import { alpha } from "@mui/material/styles";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getStageBadgeColor, StatusBadge } from "../components/StatusBadge";
+import { TimedAlert } from "../components/TimedAlert";
 import {
   DEFAULT_COURSES,
   getCourseGroupKeys,
@@ -47,6 +48,7 @@ export function LearnScreen() {
   const contentOptions = useAppStore((state) => state.contentOptions);
   const loadLearningGroups = useAppStore((state) => state.loadLearningGroups);
   const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [restoreErrorVisible, setRestoreErrorVisible] = useState(false);
 
   useEffect(() => {
     if (ready) return;
@@ -73,12 +75,14 @@ export function LearnScreen() {
         await loadLearningGroups(groups);
       })
       .catch((error: unknown) => {
-        if (active)
+        if (active) {
           setRestoreError(
             error instanceof Error
               ? error.message
               : "Unable to restore the learning session.",
           );
+          setRestoreErrorVisible(true);
+        }
       });
     return () => {
       active = false;
@@ -97,9 +101,13 @@ export function LearnScreen() {
       >
         {restoreError ? (
           <>
-            <Typography color="error" role="alert">
-              {restoreError}
-            </Typography>
+            {restoreErrorVisible && (
+              <TimedAlert
+                severity="error"
+                message={restoreError}
+                onClose={() => setRestoreErrorVisible(false)}
+              />
+            )}
             <Button onClick={() => navigate("/")}>Back to home</Button>
           </>
         ) : (

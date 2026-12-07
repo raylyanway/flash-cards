@@ -9,6 +9,7 @@ import SnackbarContent from "@mui/material/SnackbarContent";
 import type { CloseReason } from "@mui/material/SpeedDial";
 import useSlotProps from "@mui/utils/useSlotProps";
 import * as React from "react";
+import { ALERT_DURATION } from "../../components/TimedAlert";
 import NotificationsContext from "./NotificationsContext";
 import type {
   CloseNotification,
@@ -42,6 +43,13 @@ function Notification({
   const { close } = notificationsContext;
 
   const { severity, actionText, onAction, autoHideDuration } = options;
+  const duration = Math.min(autoHideDuration ?? ALERT_DURATION, ALERT_DURATION);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => close(notificationKey), duration);
+    return () => window.clearTimeout(timer);
+  }, [open, notificationKey, close, duration]);
 
   const handleClose = React.useCallback(
     (event: unknown, reason?: CloseReason | SnackbarCloseReason) => {
@@ -79,7 +87,7 @@ function Notification({
     externalSlotProps: {},
     additionalProps: {
       open,
-      autoHideDuration,
+      autoHideDuration: null,
       onClose: handleClose,
       action,
     },

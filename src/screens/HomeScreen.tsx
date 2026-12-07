@@ -1,33 +1,29 @@
 import {
   AutoStoriesRounded,
-  CloseRounded,
   HomeRounded,
   PlayArrowRounded,
-  SearchRounded,
   TuneRounded,
 } from "@mui/icons-material";
 import {
-  Alert,
   Box,
   Button,
   Checkbox,
   CircularProgress,
   Dialog,
   DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
-  IconButton,
-  InputAdornment,
   LinearProgress,
   Stack,
-  TextField,
   Typography,
 } from "@mui/material";
-import { alpha } from "@mui/material/styles";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
+import {
+  ScrollFadeDialogContent,
+  SearchableDialogHeader,
+} from "../components/SearchableDialogParts";
+import { TimedAlert } from "../components/TimedAlert";
 import {
   DEFAULT_COURSES,
   getCourseGroupKeys,
@@ -36,7 +32,6 @@ import {
   getLibraryCourses,
   UNASSIGNED_COURSE_ID,
 } from "../db";
-import { useScrollFades } from "../hooks/useScrollFades";
 import { useAppStore } from "../store/useAppStore";
 import type { CourseGroup, LibraryCourse, ProgressEntry } from "../types";
 import { MASTERED_STAGE } from "../utils/cardProgress";
@@ -58,14 +53,14 @@ export function HomeScreen() {
   const [coursesLoading, setCoursesLoading] = useState(true);
   const [loadingSession, setLoadingSession] = useState(false);
   const [courseLoadError, setCourseLoadError] = useState<string | null>(null);
+  const [courseLoadAlertVisible, setCourseLoadAlertVisible] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [missingWarningDismissed, setMissingWarningDismissed] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [courseSearchOpen, setCourseSearchOpen] = useState(false);
   const [draftCourseIds, setDraftCourseIds] = useState<string[]>([]);
   const [courseSearch, setCourseSearch] = useState("");
-  const searchToggleRef = useRef<HTMLButtonElement>(null);
-  const courseScroll = useScrollFades(pickerOpen ? courseSearch : null);
 
   const courses = useMemo<LibraryCourse[]>(
     () => [
@@ -102,12 +97,14 @@ export function HomeScreen() {
         setCourseLoadError(null);
       })
       .catch((loadError: unknown) => {
-        if (active)
+        if (active) {
           setCourseLoadError(
             loadError instanceof Error
               ? loadError.message
               : "Unable to load courses.",
           );
+          setCourseLoadAlertVisible(true);
+        }
       })
       .finally(() => {
         if (active) setCoursesLoading(false);
@@ -198,40 +195,47 @@ export function HomeScreen() {
         description="Your courses and progress."
       />
       {courseLoadError && (
-        <Alert
-          severity="error"
-          sx={{ mb: 2 }}
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              disabled={coursesLoading}
-              onClick={() => {
-                setCoursesLoading(true);
-                setLoadAttempt((attempt) => attempt + 1);
-              }}
-            >
-              Retry
-            </Button>
-          }
-        >
-          {courseLoadError}
-        </Alert>
+        <Box sx={{ mb: 2 }}>
+          {courseLoadAlertVisible && (
+            <TimedAlert
+              severity="error"
+              message={courseLoadError}
+              onClose={() => setCourseLoadAlertVisible(false)}
+              sx={{ mb: 1 }}
+            />
+          )}
+          <Button
+            size="small"
+            disabled={coursesLoading}
+            onClick={() => {
+              setCourseLoadAlertVisible(false);
+              setCoursesLoading(true);
+              setLoadAttempt((attempt) => attempt + 1);
+            }}
+          >
+            Retry loading courses
+          </Button>
+        </Box>
       )}
       {sessionError && (
-        <Alert
+        <TimedAlert
           severity="error"
           sx={{ mb: 2 }}
+          message={sessionError}
           onClose={() => setSessionError(null)}
-        >
-          {sessionError}
-        </Alert>
+        />
       )}
-      {!coursesLoading && !courseLoadError && hasMissingCourses && (
-        <Alert severity="warning" sx={{ mb: 2 }}>
-          Some selected courses are no longer available. Update your selection.
-        </Alert>
-      )}
+      {!coursesLoading &&
+        !courseLoadError &&
+        hasMissingCourses &&
+        !missingWarningDismissed && (
+          <TimedAlert
+            severity="warning"
+            sx={{ mb: 2 }}
+            message="Some selected courses are no longer available. Update your selection."
+            onClose={() => setMissingWarningDismissed(true)}
+          />
+        )}
 
       <Box
         component="section"
@@ -457,173 +461,64 @@ export function HomeScreen() {
         fullWidth
         slotProps={{ paper: { sx: { borderRadius: 2 } } }}
       >
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1,
-            px: 3,
-            py: 1.5,
-            minHeight: 64,
-          }}
-        >
-          <DialogTitle
-            id="choose-courses-title"
-            sx={
-              courseSearchOpen
-                ? {
-                    position: "absolute",
-                    width: "1px",
-                    height: "1px",
-                    p: 0,
-                    overflow: "hidden",
-                    clip: "rect(0, 0, 0, 0)",
-                    whiteSpace: "nowrap",
-                  }
-                : { flex: 1, minWidth: 0, p: 0 }
-            }
-          >
-            Choose courses
-          </DialogTitle>
-          {courseSearchOpen ? (
-            <TextField
-              autoFocus
-              size="small"
-              fullWidth
-              placeholder="Search courses"
-              value={courseSearch}
-              onChange={(event) => setCourseSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.stopPropagation();
-                  searchToggleRef.current?.focus();
-                  setCourseSearch("");
-                  setCourseSearchOpen(false);
-                }
-              }}
-              slotProps={{
-                htmlInput: { "aria-label": "Search courses" },
-                input: {
-                  startAdornment: (
-                    <InputAdornment position="start">
-                      <SearchRounded fontSize="small" />
-                    </InputAdornment>
-                  ),
-                },
-              }}
-            />
-          ) : null}
-          <IconButton
-            ref={searchToggleRef}
-            aria-label={
-              courseSearchOpen ? "Close course search" : "Search courses"
-            }
-            title={courseSearchOpen ? "Close search" : "Search courses"}
-            onClick={() => {
-              if (courseSearchOpen) setCourseSearch("");
-              setCourseSearchOpen(!courseSearchOpen);
-            }}
-          >
-            {courseSearchOpen ? <CloseRounded /> : <SearchRounded />}
-          </IconButton>
-        </Box>
-        <Box
-          sx={{
-            position: "relative",
-            display: "flex",
-            flex: "1 1 auto",
-            minHeight: 0,
-            overflow: "hidden",
-            "&::before, &::after": {
-              position: "absolute",
-              zIndex: 1,
-              left: 0,
-              right: 0,
-              height: 24,
-              pointerEvents: "none",
-              maskImage:
-                "linear-gradient(to right, transparent, black 15%, black 85%, transparent)",
-            },
-            "&::before": {
-              content: courseScroll.edges.top ? '""' : "none",
-              top: 0,
-              background: (theme) =>
-                `linear-gradient(to bottom, ${theme.vars ? `rgba(${theme.vars.palette.primary.mainChannel} / 0.12)` : alpha(theme.palette.primary.main, 0.12)}, transparent)`,
-            },
-            "&::after": {
-              content: courseScroll.edges.bottom ? '""' : "none",
-              bottom: 0,
-              background: (theme) =>
-                `linear-gradient(to top, ${theme.vars ? `rgba(${theme.vars.palette.primary.mainChannel} / 0.12)` : alpha(theme.palette.primary.main, 0.12)}, transparent)`,
-            },
-          }}
-        >
-          <DialogContent
-            dividers
-            ref={courseScroll.elementRef}
-            onScroll={courseScroll.updateEdges}
-            sx={{
-              flex: "1 1 auto",
-              minHeight: 0,
-              scrollbarWidth: "none",
-              msOverflowStyle: "none",
-              "&::-webkit-scrollbar": { display: "none" },
-            }}
-          >
-            <Box>
-              {filteredCourses.length === 0 && (
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ py: 1 }}
-                >
-                  No courses match your search.
-                </Typography>
-              )}
-              {filteredCourses.map((course) => {
-                const groupCount = getCourseGroupKeys(
-                  [course.id],
-                  contentOptions,
-                  userCourses,
-                  assignments,
-                ).length;
-                return (
-                  <FormControlLabel
-                    key={course.id}
-                    sx={{ display: "flex", alignItems: "flex-start" }}
-                    control={
-                      <Checkbox
-                        checked={draftCourseIds.includes(course.id)}
-                        onChange={(event) => {
-                          const checked = event.target.checked;
-                          setDraftCourseIds((current) =>
-                            checked
-                              ? [...current, course.id]
-                              : current.filter((id) => id !== course.id),
-                          );
-                        }}
-                      />
-                    }
-                    label={
-                      <Box sx={{ pt: 1 }}>
-                        <Typography>{course.name}</Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {groupCount} group{groupCount === 1 ? "" : "s"}
-                        </Typography>
-                      </Box>
-                    }
+        <SearchableDialogHeader
+          title="Choose courses"
+          titleId="choose-courses-title"
+          searchLabel="Search courses"
+          value={courseSearch}
+          onChange={setCourseSearch}
+          open={courseSearchOpen}
+          onOpenChange={setCourseSearchOpen}
+        />
+        <ScrollFadeDialogContent contentKey={pickerOpen ? courseSearch : null}>
+          {filteredCourses.length === 0 && (
+            <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+              No courses match your search.
+            </Typography>
+          )}
+          {filteredCourses.map((course) => {
+            const groupCount = getCourseGroupKeys(
+              [course.id],
+              contentOptions,
+              userCourses,
+              assignments,
+            ).length;
+            return (
+              <FormControlLabel
+                key={course.id}
+                sx={{ display: "flex", alignItems: "flex-start" }}
+                control={
+                  <Checkbox
+                    checked={draftCourseIds.includes(course.id)}
+                    onChange={(event) => {
+                      const checked = event.target.checked;
+                      setDraftCourseIds((current) =>
+                        checked
+                          ? [...current, course.id]
+                          : current.filter((id) => id !== course.id),
+                      );
+                    }}
                   />
-                );
-              })}
-            </Box>
-          </DialogContent>
-        </Box>
+                }
+                label={
+                  <Box sx={{ pt: 1 }}>
+                    <Typography>{course.name}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                      {groupCount} group{groupCount === 1 ? "" : "s"}
+                    </Typography>
+                  </Box>
+                }
+              />
+            );
+          })}
+        </ScrollFadeDialogContent>
         <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
           <Button onClick={() => setPickerOpen(false)}>Cancel</Button>
           <Button
             variant="contained"
             onClick={() => {
               setSelectedCourseIds(draftCourseIds);
+              setMissingWarningDismissed(false);
               setPickerOpen(false);
             }}
           >

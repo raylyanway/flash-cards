@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { act, createElement, useCallback } from "react";
+import { act, createElement, useCallback, useState } from "react";
 import { createServer } from "vite";
 
 test("courses preserve and organize library data", async (context) => {
@@ -84,6 +84,114 @@ test("courses preserve and organize library data", async (context) => {
       },
     );
     await context.test(
+      "course search header handles keyboard dismissal",
+      async () => {
+        const originalWindow = globalThis.window;
+        const originalDocument = globalThis.document;
+        const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+        const window = new Window();
+        globalThis.window = window;
+        globalThis.document = window.document;
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        let root;
+        try {
+          const { SearchableDialogHeader } = await vite.ssrLoadModule(
+            "/src/components/SearchableDialogParts.tsx",
+          );
+          const { createRoot } = await import("react-dom/client");
+          const { CacheProvider } = await import("@emotion/react");
+          const { default: createCache } = await import("@emotion/cache");
+          function HeaderHarness() {
+            const [open, setOpen] = useState(false);
+            const [value, setValue] = useState("group");
+            return createElement(
+              "form",
+              null,
+              createElement(SearchableDialogHeader, {
+                title: "Add new course",
+                titleId: "course-title",
+                searchLabel: "Search groups",
+                value,
+                onChange: setValue,
+                open,
+                onOpenChange: setOpen,
+                primaryField: createElement("input", {
+                  "aria-label": "Course name",
+                  value: "Example course",
+                  readOnly: true,
+                }),
+              }),
+            );
+          }
+          const container = window.document.createElement("div");
+          window.document.body.append(container);
+          root = createRoot(container);
+          await act(async () => {
+            root.render(
+              createElement(
+                CacheProvider,
+                {
+                  value: createCache({
+                    key: "test",
+                    container: window.document.head,
+                  }),
+                },
+                createElement(HeaderHarness),
+              ),
+            );
+          });
+          await act(async () => {
+            container.querySelector('[aria-label="Search groups"]').click();
+          });
+          const courseName = container.querySelector(
+            'input[aria-label="Course name"]',
+          );
+          assert.ok(courseName.closest("[hidden]"));
+          assert.equal(courseName.value, "Example course");
+          const input = container.querySelector(
+            'input[aria-label="Search groups"]',
+          );
+          assert.ok(input);
+          const enter = new window.KeyboardEvent("keydown", {
+            key: "Enter",
+            bubbles: true,
+            cancelable: true,
+          });
+          await act(async () => {
+            input.dispatchEvent(enter);
+          });
+          assert.equal(enter.defaultPrevented, true);
+          await act(async () => {
+            input.dispatchEvent(
+              new window.KeyboardEvent("keydown", {
+                key: "Escape",
+                bubbles: true,
+              }),
+            );
+          });
+          assert.equal(
+            container.querySelector('input[aria-label="Search groups"]'),
+            null,
+          );
+          assert.equal(courseName.closest("[hidden]"), null);
+          assert.equal(courseName.value, "Example course");
+          assert.equal(
+            window.document.activeElement.getAttribute("aria-label"),
+            "Search groups",
+          );
+        } finally {
+          if (root)
+            await act(async () => {
+              root.unmount();
+            });
+          globalThis.window = originalWindow;
+          globalThis.document = originalDocument;
+          globalThis.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
+          window.close();
+        }
+      },
+    );
+    await context.test(
       "scroll highlights follow the available content",
       async () => {
         const { getScrollEdges } = await vite.ssrLoadModule(
@@ -113,6 +221,103 @@ test("courses preserve and organize library data", async (context) => {
           getScrollEdges({ scrollHeight: 20, clientHeight: 20, scrollTop: 0 }),
           { top: false, bottom: false },
         );
+      },
+    );
+    await context.test(
+      "alerts close after five seconds or by button",
+      async () => {
+        const originalWindow = globalThis.window;
+        const originalDocument = globalThis.document;
+        const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+        const window = new Window();
+        globalThis.window = window;
+        globalThis.document = window.document;
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        const setTimeout = window.setTimeout.bind(window);
+        const clearTimeout = window.clearTimeout.bind(window);
+        const timers = [];
+        const cleared = [];
+        window.setTimeout = (callback, delay, ...args) => {
+          if (delay === 5000) {
+            const id = 100000 + timers.length;
+            timers.push({ id, callback });
+            return id;
+          }
+          return setTimeout(callback, delay, ...args);
+        };
+        window.clearTimeout = (id) => {
+          if (id >= 100000) cleared.push(id);
+          else clearTimeout(id);
+        };
+        let root;
+        try {
+          const { TimedAlert } = await vite.ssrLoadModule(
+            "/src/components/TimedAlert.tsx",
+          );
+          const { createRoot } = await import("react-dom/client");
+          const { CacheProvider } = await import("@emotion/react");
+          const { default: createCache } = await import("@emotion/cache");
+          const closeVersions = [];
+          function AlertHarness({ version }) {
+            const [message, setMessage] = useState("Course name is required");
+            return (
+              message &&
+              createElement(TimedAlert, {
+                severity: "error",
+                message,
+                onClose: () => {
+                  closeVersions.push(version);
+                  setMessage("");
+                },
+              })
+            );
+          }
+          const container = window.document.createElement("div");
+          window.document.body.append(container);
+          root = createRoot(container);
+          const cache = createCache({
+            key: "alert-test",
+            container: window.document.head,
+          });
+          const renderAlert = (version, key) =>
+            createElement(
+              CacheProvider,
+              { value: cache },
+              createElement(AlertHarness, { version, key }),
+            );
+          await act(async () => {
+            root.render(renderAlert(1, "timer"));
+          });
+          assert.ok(container.querySelector('[aria-label="Close"]'));
+          assert.equal(timers.length, 1);
+          await act(async () => {
+            root.render(renderAlert(2, "timer"));
+          });
+          assert.equal(timers.length, 1);
+          await act(async () => {
+            timers[0].callback();
+          });
+          assert.equal(container.querySelector('[role="alert"]'), null);
+          assert.deepEqual(closeVersions, [2]);
+          await act(async () => {
+            root.render(renderAlert(3, "manual"));
+          });
+          await act(async () => {
+            container.querySelector('[aria-label="Close"]').click();
+          });
+          assert.equal(container.querySelector('[role="alert"]'), null);
+          assert.deepEqual(closeVersions, [2, 3]);
+          assert.ok(cleared.includes(timers[1].id));
+        } finally {
+          if (root)
+            await act(async () => {
+              root.unmount();
+            });
+          globalThis.window = originalWindow;
+          globalThis.document = originalDocument;
+          globalThis.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
+          window.close();
+        }
       },
     );
     await context.test(
@@ -197,6 +402,10 @@ test("courses preserve and organize library data", async (context) => {
       (await library.getContentOptions()).some(
         (option) => option.key === "Legacy",
       ),
+    );
+    await assert.rejects(
+      library.saveLibraryCourse(null, "   ", []),
+      /Course name is required/,
     );
 
     const firstCourse = await library.saveLibraryCourse(null, "First course", [

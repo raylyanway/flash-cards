@@ -18,7 +18,6 @@ import {
   VolumeUpRounded,
 } from "@mui/icons-material";
 import { TextField, useMediaQuery } from "@mui/material";
-import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Checkbox from "@mui/material/Checkbox";
@@ -38,7 +37,12 @@ import ListItemButton from "@mui/material/ListItemButton";
 import Stack from "@mui/material/Stack";
 import Typography from "@mui/material/Typography";
 import * as React from "react";
+import {
+  ScrollFadeDialogContent,
+  SearchableDialogHeader,
+} from "../../components/SearchableDialogParts";
 import { getStageBadgeColor, StatusBadge } from "../../components/StatusBadge";
+import { TimedAlert } from "../../components/TimedAlert";
 import {
   addLibraryCard,
   createLibraryGroup,
@@ -106,17 +110,17 @@ function LibraryAlert({
       timeout={reduceMotion ? 0 : 300}
       unmountOnExit
     >
-      <Alert
+      <TimedAlert
         severity={severity}
         onClose={onClose}
+        active={Boolean(message)}
+        message={(message ?? lastMessage ?? "").replace(/\.$/, "")}
         sx={{
           mb: 1,
           opacity: message ? 1 : 0,
           transition: reduceMotion ? "none" : "opacity 300ms ease",
         }}
-      >
-        {(message ?? lastMessage ?? "").replace(/\.$/, "")}
-      </Alert>
+      />
     </Collapse>
   );
 }
@@ -154,6 +158,7 @@ export function LibraryList() {
   );
 
   const importInputRef = React.useRef<HTMLInputElement | null>(null);
+  const courseNameRef = React.useRef<HTMLInputElement | null>(null);
   const speechIdRef = React.useRef(0);
   const speakingRowRef = React.useRef<string | null>(null);
   const [rows, setRows] = React.useState<LibraryRow[]>([]);
@@ -172,6 +177,8 @@ export function LibraryList() {
   const [editingCourse, setEditingCourse] = React.useState<string | null>(null);
   const [courseName, setCourseName] = React.useState("");
   const [courseGroupSearch, setCourseGroupSearch] = React.useState("");
+  const [courseGroupSearchOpen, setCourseGroupSearchOpen] =
+    React.useState(false);
   const [courseSelection, setCourseSelection] = React.useState<string[]>([]);
   const [courseError, setCourseError] = React.useState<string | null>(null);
   const [isSavingCourse, setIsSavingCourse] = React.useState(false);
@@ -383,18 +390,6 @@ export function LibraryList() {
   };
 
   React.useEffect(() => {
-    if (!error) return;
-    const timer = window.setTimeout(() => setError(null), 5_000);
-    return () => window.clearTimeout(timer);
-  }, [error]);
-
-  React.useEffect(() => {
-    if (!message) return;
-    const timer = window.setTimeout(() => setMessage(null), 5_000);
-    return () => window.clearTimeout(timer);
-  }, [message]);
-
-  React.useEffect(() => {
     let active = true;
 
     getLibraryRows(progress)
@@ -454,6 +449,7 @@ export function LibraryList() {
     setEditingCourse(course?.id ?? null);
     setCourseName(course?.name ?? "");
     setCourseGroupSearch("");
+    setCourseGroupSearchOpen(false);
     setCourseSelection(
       course
         ? [
@@ -479,11 +475,14 @@ export function LibraryList() {
       setIsCourseDialogOpen(false);
       setMessage(editingCourse ? "Course updated" : "Course created");
     } catch (saveError) {
+      setCourseGroupSearchOpen(false);
+      setCourseGroupSearch("");
       setCourseError(
         saveError instanceof Error
           ? saveError.message
           : "Unable to save course",
       );
+      window.requestAnimationFrame(() => courseNameRef.current?.focus());
     } finally {
       setIsSavingCourse(false);
     }
@@ -1191,113 +1190,99 @@ export function LibraryList() {
       >
         <Box
           component="form"
+          noValidate
           onSubmit={(event) => void saveCourse(event)}
           sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}
         >
-          <DialogTitle id="course-dialog-title">
-            {editingCourse ? "Edit course" : "Add new course"}
-          </DialogTitle>
-          <DialogContent>
-            <Stack spacing={2} sx={{ pt: 1 }}>
-              {courseError && (
-                <Alert severity="error">{courseError.replace(/\.$/, "")}</Alert>
-              )}
+          <SearchableDialogHeader
+            title={editingCourse ? "Edit course" : "Add new course"}
+            titleId="course-dialog-title"
+            searchLabel="Search groups"
+            value={courseGroupSearch}
+            onChange={setCourseGroupSearch}
+            open={courseGroupSearchOpen}
+            onOpenChange={setCourseGroupSearchOpen}
+            disabled={isSavingCourse}
+            primaryField={
               <TextField
                 autoFocus
                 required
                 fullWidth
+                size="small"
                 label="Course name"
+                inputRef={courseNameRef}
                 value={courseName}
                 disabled={isSavingCourse}
                 onChange={(event) => setCourseName(event.target.value)}
               />
-              {contentOptions.length > 0 && (
-                <Box>
-                  <TextField
-                    size="small"
-                    fullWidth
-                    label="Search groups"
-                    value={courseGroupSearch}
-                    disabled={isSavingCourse}
-                    onChange={(event) =>
-                      setCourseGroupSearch(event.target.value)
-                    }
-                    slotProps={{
-                      input: {
-                        startAdornment: (
-                          <InputAdornment position="start">
-                            <SearchRounded fontSize="small" />
-                          </InputAdornment>
-                        ),
-                        endAdornment: courseGroupSearch && (
-                          <InputAdornment position="end">
-                            <IconButton
-                              aria-label="Clear group search"
-                              size="small"
-                              disabled={isSavingCourse}
-                              onClick={() => setCourseGroupSearch("")}
+            }
+          />
+          {courseError && (
+            <TimedAlert
+              severity="error"
+              message={courseError.replace(/\.$/, "")}
+              onClose={() => setCourseError(null)}
+              sx={{ mx: 3, mb: 2, flexShrink: 0 }}
+            />
+          )}
+          <ScrollFadeDialogContent
+            contentKey={isCourseDialogOpen ? courseGroupSearch : null}
+          >
+            {contentOptions.length > 0 && (
+              <Box>
+                {filteredCourseOptions.length === 0 && (
+                  <Typography color="text.secondary" variant="body2">
+                    No groups match your search.
+                  </Typography>
+                )}
+                {filteredCourseOptions.map((option) => {
+                  const isBuiltIn = DEFAULT_CONTENT.some(
+                    (content) => content.key === option.key,
+                  );
+                  const owner = allCourses.find(
+                    (course) => course.id === courseForGroup(option.key),
+                  );
+                  return (
+                    <FormControlLabel
+                      key={option.key}
+                      sx={{ display: "flex", alignItems: "flex-start" }}
+                      control={
+                        <Checkbox
+                          checked={courseSelection.includes(option.key)}
+                          disabled={isSavingCourse}
+                          onChange={(event) => {
+                            const checked = event.target.checked;
+                            setCourseSelection((current) =>
+                              checked
+                                ? [...current, option.key]
+                                : current.filter(
+                                    (group) => group !== option.key,
+                                  ),
+                            );
+                          }}
+                        />
+                      }
+                      label={
+                        <Box sx={{ pt: 1 }}>
+                          <Typography>{option.label}</Typography>
+                          {(isBuiltIn ||
+                            (owner && owner.id !== editingCourse)) && (
+                            <Typography
+                              variant="caption"
+                              color="text.secondary"
                             >
-                              <CloseRounded fontSize="small" />
-                            </IconButton>
-                          </InputAdornment>
-                        ),
-                      },
-                    }}
-                    sx={{ mb: 1 }}
-                  />
-                  {filteredCourseOptions.length === 0 && (
-                    <Typography color="text.secondary" variant="body2">
-                      No groups match your search.
-                    </Typography>
-                  )}
-                  {filteredCourseOptions.map((option) => {
-                    const isBuiltIn = DEFAULT_CONTENT.some(
-                      (content) => content.key === option.key,
-                    );
-                    const owner = allCourses.find(
-                      (course) => course.id === courseForGroup(option.key),
-                    );
-                    return (
-                      <FormControlLabel
-                        key={option.key}
-                        sx={{ display: "flex", alignItems: "flex-start" }}
-                        control={
-                          <Checkbox
-                            checked={courseSelection.includes(option.key)}
-                            disabled={isSavingCourse}
-                            onChange={(event) =>
-                              setCourseSelection((current) =>
-                                event.target.checked
-                                  ? [...current, option.key]
-                                  : current.filter(
-                                      (group) => group !== option.key,
-                                    ),
-                              )
-                            }
-                          />
-                        }
-                        label={
-                          <Box sx={{ pt: 1 }}>
-                            <Typography>{option.label}</Typography>
-                            {(isBuiltIn ||
-                              (owner && owner.id !== editingCourse)) && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                              >
-                                {isBuiltIn ? "Built-in" : owner?.name}
-                              </Typography>
-                            )}
-                          </Box>
-                        }
-                      />
-                    );
-                  })}
-                </Box>
-              )}
-            </Stack>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
+                              {isBuiltIn ? "Built-in" : owner?.name}
+                            </Typography>
+                          )}
+                        </Box>
+                      }
+                    />
+                  );
+                })}
+              </Box>
+            )}
+          </ScrollFadeDialogContent>
+          <DialogActions sx={{ px: 3, py: 2, gap: 1 }}>
             <Button
               disabled={isSavingCourse}
               onClick={() => setIsCourseDialogOpen(false)}
@@ -1363,7 +1348,11 @@ export function LibraryList() {
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 1 }}>
               {groupError && (
-                <Alert severity="error">{groupError.replace(/\.$/, "")}</Alert>
+                <TimedAlert
+                  severity="error"
+                  message={groupError.replace(/\.$/, "")}
+                  onClose={() => setGroupError(null)}
+                />
               )}
               <TextField
                 autoFocus
@@ -1409,7 +1398,11 @@ export function LibraryList() {
           <DialogContent>
             <Stack spacing={2} sx={{ pt: 1 }}>
               {editError && (
-                <Alert severity="error">{editError.replace(/\.$/, "")}</Alert>
+                <TimedAlert
+                  severity="error"
+                  message={editError.replace(/\.$/, "")}
+                  onClose={() => setEditError(null)}
+                />
               )}
               <TextField
                 autoFocus

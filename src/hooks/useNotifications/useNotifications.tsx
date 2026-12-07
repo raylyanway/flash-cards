@@ -12,7 +12,7 @@ export interface ShowNotificationOptions {
    */
   severity?: "info" | "warning" | "error" | "success";
   /**
-   * The duration in milliseconds after which the notification will automatically close.
+   * The duration in milliseconds after which the notification will automatically close, up to 5 seconds.
    */
   autoHideDuration?: number;
   /**
