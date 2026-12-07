@@ -171,6 +171,7 @@ export function LibraryList() {
   const [isDeleteCourseOpen, setIsDeleteCourseOpen] = React.useState(false);
   const [editingCourse, setEditingCourse] = React.useState<string | null>(null);
   const [courseName, setCourseName] = React.useState("");
+  const [courseGroupSearch, setCourseGroupSearch] = React.useState("");
   const [courseSelection, setCourseSelection] = React.useState<string[]>([]);
   const [courseError, setCourseError] = React.useState<string | null>(null);
   const [isSavingCourse, setIsSavingCourse] = React.useState(false);
@@ -276,6 +277,11 @@ export function LibraryList() {
     course.name
       .toLocaleLowerCase()
       .includes(courseSearch.trim().toLocaleLowerCase()),
+  );
+  const filteredCourseOptions = contentOptions.filter((option) =>
+    option.label
+      .toLocaleLowerCase()
+      .includes(courseGroupSearch.trim().toLocaleLowerCase()),
   );
   const filteredGroups = contentOptions.filter(
     (option) =>
@@ -447,6 +453,7 @@ export function LibraryList() {
   const openCourseDialog = (course: LibraryCourse | null) => {
     setEditingCourse(course?.id ?? null);
     setCourseName(course?.name ?? "");
+    setCourseGroupSearch("");
     setCourseSelection(
       course
         ? [
@@ -1182,7 +1189,11 @@ export function LibraryList() {
         fullWidth
         slotProps={{ paper: { sx: { borderRadius: 2 } } }}
       >
-        <Box component="form" onSubmit={(event) => void saveCourse(event)}>
+        <Box
+          component="form"
+          onSubmit={(event) => void saveCourse(event)}
+          sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}
+        >
           <DialogTitle id="course-dialog-title">
             {editingCourse ? "Edit course" : "Add new course"}
           </DialogTitle>
@@ -1202,8 +1213,44 @@ export function LibraryList() {
               />
               {contentOptions.length > 0 && (
                 <Box>
-                  <Typography variant="subtitle2">Groups</Typography>
-                  {contentOptions.map((option) => {
+                  <TextField
+                    size="small"
+                    fullWidth
+                    label="Search groups"
+                    value={courseGroupSearch}
+                    disabled={isSavingCourse}
+                    onChange={(event) =>
+                      setCourseGroupSearch(event.target.value)
+                    }
+                    slotProps={{
+                      input: {
+                        startAdornment: (
+                          <InputAdornment position="start">
+                            <SearchRounded fontSize="small" />
+                          </InputAdornment>
+                        ),
+                        endAdornment: courseGroupSearch && (
+                          <InputAdornment position="end">
+                            <IconButton
+                              aria-label="Clear group search"
+                              size="small"
+                              disabled={isSavingCourse}
+                              onClick={() => setCourseGroupSearch("")}
+                            >
+                              <CloseRounded fontSize="small" />
+                            </IconButton>
+                          </InputAdornment>
+                        ),
+                      },
+                    }}
+                    sx={{ mb: 1 }}
+                  />
+                  {filteredCourseOptions.length === 0 && (
+                    <Typography color="text.secondary" variant="body2">
+                      No groups match your search.
+                    </Typography>
+                  )}
+                  {filteredCourseOptions.map((option) => {
                     const isBuiltIn = DEFAULT_CONTENT.some(
                       (content) => content.key === option.key,
                     );
