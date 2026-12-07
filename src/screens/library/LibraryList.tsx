@@ -1642,67 +1642,106 @@ export function LibraryList() {
           <Typography sx={{ p: 2 }}>No courses match your search.</Typography>
         ) : (
           <List aria-label="Library courses" disablePadding>
-            {filteredCourses.map((course) => {
-              const groupCount = contentOptions.filter(
-                (option) => courseForGroup(option.key) === course.id,
-              ).length;
-              return (
-                <React.Fragment key={course.id}>
-                  <ListItemButton
-                    component="button"
-                    type="button"
-                    onClick={() => {
-                      setSelectedCourse(course.id);
-                      setGroupSearch("");
-                      setError(null);
-                      setMessage(null);
-                    }}
-                    sx={{
-                      width: "100%",
-                      minHeight: 48,
-                      px: 1.5,
-                      py: 1,
-                      gap: 1.5,
-                    }}
-                  >
-                    <CollectionsBookmarkRounded
-                      color="primary"
-                      fontSize="small"
-                    />
-                    <Box
-                      sx={{
-                        flex: 1,
-                        minWidth: 0,
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "center",
-                        columnGap: 1,
-                      }}
-                    >
+            {[
+              {
+                label: "Built-in",
+                courses: filteredCourses.filter((course) =>
+                  DEFAULT_COURSES.some((builtIn) => builtIn.id === course.id),
+                ),
+              },
+              {
+                label: "Your courses",
+                courses: filteredCourses.filter(
+                  (course) =>
+                    course.id !== UNASSIGNED_COURSE_ID &&
+                    !DEFAULT_COURSES.some(
+                      (builtIn) => builtIn.id === course.id,
+                    ),
+                ),
+              },
+              {
+                label: "Other groups",
+                courses: filteredCourses.filter(
+                  (course) => course.id === UNASSIGNED_COURSE_ID,
+                ),
+              },
+            ].map(
+              (section) =>
+                section.courses.length > 0 && (
+                  <React.Fragment key={section.label}>
+                    <ListItem sx={{ px: 1.5, pt: 1.5, pb: 0.5 }}>
                       <Typography
-                        sx={{
-                          flex: "1 0 auto",
-                          maxWidth: "100%",
-                          fontWeight: 700,
-                          overflowWrap: "anywhere",
-                        }}
-                      >
-                        {course.name}
-                      </Typography>
-                      <Typography
-                        variant="body2"
+                        variant="caption"
                         color="text.secondary"
-                        sx={{ whiteSpace: "nowrap" }}
+                        sx={{ fontWeight: 700 }}
                       >
-                        {groupCount} group{groupCount === 1 ? "" : "s"}
+                        {section.label}
                       </Typography>
-                    </Box>
-                    <ChevronRightRounded color="action" />
-                  </ListItemButton>
-                  <Divider component="li" />
-                </React.Fragment>
-              );
-            })}
+                    </ListItem>
+                    {section.courses.map((course) => {
+                      const groupCount = contentOptions.filter(
+                        (option) => courseForGroup(option.key) === course.id,
+                      ).length;
+                      return (
+                        <React.Fragment key={course.id}>
+                          <ListItemButton
+                            component="button"
+                            type="button"
+                            onClick={() => {
+                              setSelectedCourse(course.id);
+                              setGroupSearch("");
+                              setError(null);
+                              setMessage(null);
+                            }}
+                            sx={{
+                              width: "100%",
+                              minHeight: 48,
+                              px: 1.5,
+                              py: 1,
+                              gap: 1.5,
+                            }}
+                          >
+                            <CollectionsBookmarkRounded
+                              color="primary"
+                              fontSize="small"
+                            />
+                            <Box
+                              sx={{
+                                flex: 1,
+                                minWidth: 0,
+                                display: "flex",
+                                flexWrap: "wrap",
+                                alignItems: "center",
+                                columnGap: 1,
+                              }}
+                            >
+                              <Typography
+                                sx={{
+                                  flex: "1 0 auto",
+                                  maxWidth: "100%",
+                                  fontWeight: 700,
+                                  overflowWrap: "anywhere",
+                                }}
+                              >
+                                {course.name}
+                              </Typography>
+                              <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{ whiteSpace: "nowrap" }}
+                              >
+                                {groupCount} group{groupCount === 1 ? "" : "s"}
+                              </Typography>
+                            </Box>
+                            <ChevronRightRounded color="action" />
+                          </ListItemButton>
+                          <Divider component="li" />
+                        </React.Fragment>
+                      );
+                    })}
+                  </React.Fragment>
+                ),
+            )}
           </List>
         )
       ) : selectedGroup === null ? (
