@@ -33,6 +33,16 @@ export type ContentOption = {
   label: string;
 };
 
+export type LibraryCourse = {
+  id: string;
+  name: string;
+};
+
+export type CourseGroup = {
+  group: string;
+  courseId: string;
+};
+
 export type Settings = {
   currentGroup?: string;
   theme?: ThemePreference;

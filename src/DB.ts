@@ -3,6 +3,8 @@ import type {
   ContentMetadata,
   ContentOption,
   ContentRecord,
+  CourseGroup,
+  LibraryCourse,
   LibraryImportRow,
   LibraryRecord,
   LibraryRow,
@@ -19,6 +21,8 @@ const db = new Dexie("flashCardsDB") as Dexie & {
   library: EntityTable<LibraryRecord>;
   contentMetadata: EntityTable<ContentMetadata, "group">;
   settings: EntityTable<SettingRecord, "key">;
+  courses: EntityTable<LibraryCourse, "id">;
+  courseGroups: EntityTable<CourseGroup, "group">;
 };
 
 db.version(1).stores({
@@ -26,6 +30,8 @@ db.version(1).stores({
   library: "[group+text], group, text",
   contentMetadata: "group",
   settings: "key",
+  courses: "id",
+  courseGroups: "group, courseId",
 });
 
 export { db };
@@ -155,7 +161,10 @@ export async function editLibraryCard(
   });
 }
 
-export async function importLibraryRows(rows: LibraryImportRow[]) {
+export async function importLibraryRows(
+  rows: LibraryImportRow[],
+  courseId?: string,
+) {
   assertNoBuiltInGroups(
     rows.map((row) => row.group),
     "imported or overwritten",
@@ -165,43 +174,78 @@ export async function importLibraryRows(rows: LibraryImportRow[]) {
   const recordsByGroup = new Map<string, Map<string, LibraryRecord>>();
   const pendingRecords = new Map<string, LibraryRecord>();
 
-  await db.transaction("rw", db.library, async () => {
-    for (const row of rows) {
-      if (!progressByGroup[row.group]) {
-        const storedRows = await db.library
-          .where("group")
-          .equals(row.group)
-          .toArray();
-        progressByGroup[row.group] = Object.fromEntries(
-          storedRows.map((record) => [record.text, record.learningProgress]),
-        );
-        recordsByGroup.set(
-          row.group,
-          new Map(storedRows.map((record) => [record.text, record])),
-        );
+  await db.transaction(
+    "rw",
+    db.library,
+    db.contentMetadata,
+    db.courses,
+    db.courseGroups,
+    async () => {
+      if (
+        courseId &&
+        courseId !== UNASSIGNED_COURSE_ID &&
+        !(await db.courses.get(courseId))
+      ) {
+        throw new Error("Course not found or cannot be changed.");
+      }
+      const newGroups = new Set<string>();
+      if (courseId) {
+        for (const group of new Set(rows.map((row) => row.group))) {
+          const exists =
+            Boolean(await db.contentMetadata.get(group)) ||
+            (await db.library.where("group").equals(group).count()) > 0;
+          const assignment = await db.courseGroups.get(group);
+          if (
+            exists &&
+            (assignment?.courseId ?? UNASSIGNED_COURSE_ID) !== courseId
+          ) {
+            throw new Error(`Group '${group}' belongs to another course.`);
+          }
+          if (!exists) newGroups.add(group);
+        }
+      }
+      for (const row of rows) {
+        if (!progressByGroup[row.group]) {
+          const storedRows = await db.library
+            .where("group")
+            .equals(row.group)
+            .toArray();
+          progressByGroup[row.group] = Object.fromEntries(
+            storedRows.map((record) => [record.text, record.learningProgress]),
+          );
+          recordsByGroup.set(
+            row.group,
+            new Map(storedRows.map((record) => [record.text, record])),
+          );
+        }
+
+        const existing = progressByGroup[row.group][row.card.text] ?? {
+          stage: 0,
+          review: 0,
+        };
+        progressByGroup[row.group][row.card.text] = {
+          ...existing,
+          ...row.progress,
+        };
+        const groupRecords = recordsByGroup.get(row.group)!;
+        const record = {
+          ...groupRecords.get(row.card.text),
+          ...row.card,
+          group: row.group,
+          learningProgress: progressByGroup[row.group][row.card.text],
+        };
+        groupRecords.set(row.card.text, record);
+        pendingRecords.set(JSON.stringify([row.group, row.card.text]), record);
       }
 
-      const existing = progressByGroup[row.group][row.card.text] ?? {
-        stage: 0,
-        review: 0,
-      };
-      progressByGroup[row.group][row.card.text] = {
-        ...existing,
-        ...row.progress,
-      };
-      const groupRecords = recordsByGroup.get(row.group)!;
-      const record = {
-        ...groupRecords.get(row.card.text),
-        ...row.card,
-        group: row.group,
-        learningProgress: progressByGroup[row.group][row.card.text],
-      };
-      groupRecords.set(row.card.text, record);
-      pendingRecords.set(JSON.stringify([row.group, row.card.text]), record);
-    }
-
-    await db.library.bulkPut([...pendingRecords.values()]);
-  });
+      await db.library.bulkPut([...pendingRecords.values()]);
+      if (courseId && courseId !== UNASSIGNED_COURSE_ID) {
+        await db.courseGroups.bulkPut(
+          [...newGroups].map((group) => ({ group, courseId })),
+        );
+      }
+    },
+  );
 
   return progressByGroup;
 }
@@ -211,6 +255,101 @@ export const DEFAULT_CONTENT: ContentOption[] = [
   { key: "food", label: "Food" },
   { key: "sentences", label: "Sentences" },
 ];
+
+export const DEFAULT_COURSES = [
+  {
+    id: "everyday-english",
+    name: "Everyday English",
+    groups: ["body-parts", "food", "sentences"],
+  },
+] as const;
+
+export const UNASSIGNED_COURSE_ID = "my-groups";
+
+export async function getLibraryCourses() {
+  return db.courses.toArray();
+}
+
+export async function getCourseGroups() {
+  return db.courseGroups.toArray();
+}
+
+export async function saveLibraryCourse(
+  id: string | null,
+  name: string,
+  groups: string[],
+) {
+  const courseName = name.trim();
+  if (!courseName) throw new Error("Course name is required.");
+  assertNoBuiltInGroups(groups, "moved to another course");
+  const courseId = id ?? crypto.randomUUID();
+  if (
+    courseId === UNASSIGNED_COURSE_ID ||
+    DEFAULT_COURSES.some((course) => course.id === courseId)
+  ) {
+    throw new Error("Built-in courses cannot be changed.");
+  }
+
+  await db.transaction(
+    "rw",
+    db.courses,
+    db.courseGroups,
+    db.library,
+    db.contentMetadata,
+    async () => {
+      if (id && !(await db.courses.get(id))) {
+        throw new Error("Course not found.");
+      }
+      const courses = await db.courses.toArray();
+      if (
+        [
+          ...DEFAULT_COURSES,
+          { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
+          ...courses,
+        ].some(
+          (course) =>
+            course.id !== courseId &&
+            course.name.toLocaleLowerCase() === courseName.toLocaleLowerCase(),
+        )
+      ) {
+        throw new Error("A course with this name already exists.");
+      }
+      const availableGroups = new Set(await getUniqueContentGroups());
+      if (groups.some((group) => !availableGroups.has(group))) {
+        throw new Error("A selected group no longer exists.");
+      }
+      await db.courses.put({ id: courseId, name: courseName });
+      const previousGroups = await db.courseGroups
+        .where("courseId")
+        .equals(courseId)
+        .toArray();
+      const selectedGroups = new Set(groups);
+      await db.courseGroups.bulkDelete(
+        previousGroups
+          .filter(({ group }) => !selectedGroups.has(group))
+          .map(({ group }) => group),
+      );
+      await db.courseGroups.bulkPut(
+        groups.map((group) => ({ group, courseId })),
+      );
+    },
+  );
+  return courseId;
+}
+
+export async function deleteLibraryCourse(id: string) {
+  if (
+    id === UNASSIGNED_COURSE_ID ||
+    DEFAULT_COURSES.some((course) => course.id === id)
+  ) {
+    throw new Error("Built-in courses cannot be deleted.");
+  }
+  await db.transaction("rw", db.courses, db.courseGroups, async () => {
+    if (!(await db.courses.get(id))) throw new Error("Course not found.");
+    await db.courseGroups.where("courseId").equals(id).delete();
+    await db.courses.delete(id);
+  });
+}
 
 function assertNoBuiltInGroups(groups: Iterable<string>, action: string) {
   const builtInGroups = new Set(DEFAULT_CONTENT.map(({ key }) => key));
@@ -342,6 +481,7 @@ export async function deleteContent(group: string) {
   await Promise.all([
     deleteContentRecords(group),
     deleteContentMetadata(group),
+    db.courseGroups.delete(group),
   ]);
 }
 
@@ -353,12 +493,26 @@ export async function deleteLibraryRows(
     "deleted",
   );
 
-  await db.transaction("rw", db.library, async () => {
-    await db.library
-      .where("[group+text]")
-      .anyOf(rows.map(({ group, text }) => [group, text]))
-      .delete();
-  });
+  await db.transaction(
+    "rw",
+    db.library,
+    db.contentMetadata,
+    db.courseGroups,
+    async () => {
+      await db.library
+        .where("[group+text]")
+        .anyOf(rows.map(({ group, text }) => [group, text]))
+        .delete();
+      for (const group of new Set(rows.map((row) => row.group))) {
+        if (
+          !(await db.contentMetadata.get(group)) &&
+          !(await db.library.where("group").equals(group).count())
+        ) {
+          await db.courseGroups.delete(group);
+        }
+      }
+    },
+  );
 }
 
 export async function getContentDisplayName(group: string) {
@@ -405,28 +559,47 @@ export async function getContentOptions() {
   return options;
 }
 
-export async function createLibraryGroup(name: string) {
+export async function createLibraryGroup(
+  name: string,
+  courseId = UNASSIGNED_COURSE_ID,
+) {
   const group = name.trim();
   if (!group) throw new Error("Group name is required.");
   const normalized = group.toLocaleLowerCase();
 
-  await db.transaction("rw", db.library, db.contentMetadata, async () => {
-    const options = await getContentOptions();
-    if (
-      options.some(
-        (option) =>
-          option.key.toLocaleLowerCase() === normalized ||
-          option.label.trim().toLocaleLowerCase() === normalized,
-      )
-    ) {
-      throw new Error("A group with this name already exists.");
-    }
-    await db.contentMetadata.add({
-      group,
-      displayName: group,
-      importedAt: Date.now(),
-    });
-  });
+  await db.transaction(
+    "rw",
+    db.library,
+    db.contentMetadata,
+    db.courses,
+    db.courseGroups,
+    async () => {
+      if (
+        courseId !== UNASSIGNED_COURSE_ID &&
+        !(await db.courses.get(courseId))
+      ) {
+        throw new Error("Course not found or cannot be changed.");
+      }
+      const options = await getContentOptions();
+      if (
+        options.some(
+          (option) =>
+            option.key.toLocaleLowerCase() === normalized ||
+            option.label.trim().toLocaleLowerCase() === normalized,
+        )
+      ) {
+        throw new Error("A group with this name already exists.");
+      }
+      await db.contentMetadata.add({
+        group,
+        displayName: group,
+        importedAt: Date.now(),
+      });
+      if (courseId !== UNASSIGNED_COURSE_ID) {
+        await db.courseGroups.put({ group, courseId });
+      }
+    },
+  );
   return group;
 }
 

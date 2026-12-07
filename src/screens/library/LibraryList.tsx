@@ -3,6 +3,7 @@ import {
   ArrowBackRounded,
   ChevronRightRounded,
   CloseRounded,
+  CollectionsBookmarkRounded,
   CreateNewFolderRounded,
   DeleteOutlineRounded,
   EditRounded,
@@ -20,6 +21,7 @@ import { TextField, useMediaQuery } from "@mui/material";
 import Alert from "@mui/material/Alert";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
+import Checkbox from "@mui/material/Checkbox";
 import CircularProgress from "@mui/material/CircularProgress";
 import Collapse from "@mui/material/Collapse";
 import Dialog from "@mui/material/Dialog";
@@ -27,6 +29,7 @@ import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
+import FormControlLabel from "@mui/material/FormControlLabel";
 import IconButton from "@mui/material/IconButton";
 import InputAdornment from "@mui/material/InputAdornment";
 import List from "@mui/material/List";
@@ -40,15 +43,26 @@ import {
   addLibraryCard,
   createLibraryGroup,
   DEFAULT_CONTENT,
+  DEFAULT_COURSES,
+  deleteLibraryCourse,
   deleteLibraryRows,
   editLibraryCard,
+  getCourseGroups,
   getGroupOverviewProgress,
+  getLibraryCourses,
   getLibraryRows,
   importLibraryRows,
   initializeGroupContent,
+  saveLibraryCourse,
+  UNASSIGNED_COURSE_ID,
 } from "../../db";
 import { useAppStore } from "../../store/useAppStore";
-import type { LibraryRow, ProgressMap } from "../../types";
+import type {
+  CourseGroup,
+  LibraryCourse,
+  LibraryRow,
+  ProgressMap,
+} from "../../types";
 import { getStageName, MASTERED_STAGE } from "../../utils/cardProgress";
 import {
   createCsvFromLibrary,
@@ -142,6 +156,20 @@ export function LibraryList() {
   const [builtInCounts, setBuiltInCounts] = React.useState<
     Record<string, number>
   >({});
+  const [courses, setCourses] = React.useState<LibraryCourse[]>([]);
+  const [courseGroups, setCourseGroups] = React.useState<CourseGroup[]>([]);
+  const [areCoursesLoading, setAreCoursesLoading] = React.useState(true);
+  const [selectedCourse, setSelectedCourse] = React.useState<string | null>(
+    null,
+  );
+  const [courseSearch, setCourseSearch] = React.useState("");
+  const [isCourseDialogOpen, setIsCourseDialogOpen] = React.useState(false);
+  const [isDeleteCourseOpen, setIsDeleteCourseOpen] = React.useState(false);
+  const [editingCourse, setEditingCourse] = React.useState<string | null>(null);
+  const [courseName, setCourseName] = React.useState("");
+  const [courseSelection, setCourseSelection] = React.useState<string[]>([]);
+  const [courseError, setCourseError] = React.useState<string | null>(null);
+  const [isSavingCourse, setIsSavingCourse] = React.useState(false);
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = React.useState(false);
   const [pendingProgressStage, setPendingProgressStage] = React.useState<
@@ -208,10 +236,33 @@ export function LibraryList() {
     }
     return matches;
   }, [rows, search, selectedGroup, sortOrder]);
-  const filteredGroups = contentOptions.filter((option) =>
-    option.label
+  const allCourses: LibraryCourse[] = [
+    ...DEFAULT_COURSES,
+    { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
+    ...courses,
+  ];
+  const selectedCourseOption = allCourses.find(
+    (course) => course.id === selectedCourse,
+  );
+  const builtInCourse = DEFAULT_COURSES.find(
+    (course) => course.id === selectedCourse,
+  );
+  const courseForGroup = (group: string) =>
+    DEFAULT_COURSES.find((course) => course.groups.some((key) => key === group))
+      ?.id ??
+    courseGroups.find((entry) => entry.group === group)?.courseId ??
+    UNASSIGNED_COURSE_ID;
+  const filteredCourses = allCourses.filter((course) =>
+    course.name
       .toLocaleLowerCase()
-      .includes(groupSearch.trim().toLocaleLowerCase()),
+      .includes(courseSearch.trim().toLocaleLowerCase()),
+  );
+  const filteredGroups = contentOptions.filter(
+    (option) =>
+      courseForGroup(option.key) === selectedCourse &&
+      option.label
+        .toLocaleLowerCase()
+        .includes(groupSearch.trim().toLocaleLowerCase()),
   );
   const selectedGroupOption = contentOptions.find(
     (option) => option.key === selectedGroup,
@@ -342,6 +393,97 @@ export function LibraryList() {
 
   React.useEffect(() => {
     let active = true;
+    Promise.all([getLibraryCourses(), getCourseGroups()])
+      .then(([storedCourses, storedGroups]) => {
+        if (active) {
+          setCourses(storedCourses);
+          setCourseGroups(storedGroups);
+        }
+      })
+      .catch((loadError: unknown) => {
+        if (active) {
+          setError(
+            loadError instanceof Error ? loadError.message : String(loadError),
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setAreCoursesLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const refreshCourses = async () => {
+    const [storedCourses, storedGroups] = await Promise.all([
+      getLibraryCourses(),
+      getCourseGroups(),
+    ]);
+    setCourses(storedCourses);
+    setCourseGroups(storedGroups);
+  };
+
+  const openCourseDialog = (course: LibraryCourse | null) => {
+    setEditingCourse(course?.id ?? null);
+    setCourseName(course?.name ?? "");
+    setCourseSelection(
+      course
+        ? courseGroups
+            .filter((entry) => entry.courseId === course.id)
+            .map((entry) => entry.group)
+        : [],
+    );
+    setCourseError(null);
+    setIsCourseDialogOpen(true);
+  };
+
+  const saveCourse = async (event: React.SubmitEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isSavingCourse) return;
+    setIsSavingCourse(true);
+    setCourseError(null);
+    try {
+      await saveLibraryCourse(editingCourse, courseName, courseSelection);
+      await refreshCourses();
+      setIsCourseDialogOpen(false);
+      setMessage(editingCourse ? "Course updated" : "Course created");
+    } catch (saveError) {
+      setCourseError(
+        saveError instanceof Error
+          ? saveError.message
+          : "Unable to save course",
+      );
+    } finally {
+      setIsSavingCourse(false);
+    }
+  };
+
+  const removeCourse = async () => {
+    if (!selectedCourse || isSavingCourse) return;
+    setIsSavingCourse(true);
+    try {
+      await deleteLibraryCourse(selectedCourse);
+      await refreshCourses();
+      setIsDeleteCourseOpen(false);
+      setSelectedCourse(null);
+      setGroupSearch("");
+      setError(null);
+      setMessage("Course deleted. Its groups were moved to My Groups.");
+    } catch (deleteError) {
+      setError(
+        deleteError instanceof Error
+          ? deleteError.message
+          : "Unable to delete course.",
+      );
+      setIsDeleteCourseOpen(false);
+    } finally {
+      setIsSavingCourse(false);
+    }
+  };
+
+  React.useEffect(() => {
+    let active = true;
     for (const option of DEFAULT_CONTENT) {
       void getGroupOverviewProgress(option.key)
         .then((entries) => {
@@ -437,7 +579,7 @@ export function LibraryList() {
     }
   };
 
-  const createGroup = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createGroup = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isCreatingGroup) return;
     if (!groupName.trim()) {
@@ -447,8 +589,10 @@ export function LibraryList() {
     setGroupError(null);
     setIsCreatingGroup(true);
     try {
-      await createLibraryGroup(groupName);
+      if (!selectedCourse) throw new Error("Select a course first.");
+      await createLibraryGroup(groupName, selectedCourse);
       await refreshContentOptions(currentGroup);
+      await refreshCourses();
       setIsCreateGroupOpen(false);
       setError(null);
       setMessage("Group created");
@@ -487,7 +631,7 @@ export function LibraryList() {
     setEditingRow(null);
   };
 
-  const saveEditedCard = async (event: React.FormEvent<HTMLFormElement>) => {
+  const saveEditedCard = async (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const group = isAddDialogOpen ? selectedGroup : editingRow?.content.group;
     if (!group || isBuiltInGroup || isUpdatingSelection) return;
@@ -638,7 +782,11 @@ export function LibraryList() {
         DEFAULT_CONTENT.map((option) => option.key),
       );
       setIsImporting(true);
-      const importedProgress = await importLibraryRows(importedRows);
+      const importedProgress = await importLibraryRows(
+        importedRows,
+        selectedCourse ?? undefined,
+      );
+      await refreshCourses();
       await setProgress(importedProgress);
       if (importedRows.some((row) => row.group === currentGroup)) {
         await loadGroupData(currentGroup);
@@ -666,6 +814,21 @@ export function LibraryList() {
     }
   };
 
+  const activeSearch =
+    selectedCourse === null
+      ? courseSearch
+      : selectedGroup === null
+        ? groupSearch
+        : search;
+  const updateSearch = (value: string) => {
+    if (selectedCourse === null) setCourseSearch(value);
+    else if (selectedGroup === null) setGroupSearch(value);
+    else {
+      setSearch(value);
+      setSelectedRowKeys(new Set());
+    }
+  };
+
   return (
     <>
       <Stack
@@ -684,12 +847,18 @@ export function LibraryList() {
           spacing={1}
           sx={{ alignItems: "center", minWidth: 0 }}
         >
-          {selectedGroup !== null && (
+          {selectedCourse !== null && (
             <IconButton
-              aria-label="Back to groups"
+              aria-label={
+                selectedGroup !== null ? "Back to groups" : "Back to courses"
+              }
               disabled={isLoading || isImporting || isUpdatingSelection}
               onClick={() => {
-                setSelectedGroup(null);
+                if (selectedGroup !== null) setSelectedGroup(null);
+                else {
+                  setSelectedCourse(null);
+                  setGroupSearch("");
+                }
                 setSpeakingRow(null);
                 setSearch("");
                 setSelectedRowKeys(new Set());
@@ -705,22 +874,29 @@ export function LibraryList() {
             variant="h6"
             sx={{ fontWeight: 700, overflowWrap: "anywhere" }}
           >
-            {selectedGroupOption?.label ?? "Groups"}
+            {selectedGroupOption?.label ??
+              selectedCourseOption?.name ??
+              "Courses"}
           </Typography>
         </Stack>
         <TextField
           size="small"
-          label={selectedGroup === null ? "Search groups" : "Search cards"}
-          placeholder={selectedGroup === null ? "Group name" : "Text or answer"}
-          value={selectedGroup === null ? groupSearch : search}
-          onChange={(event) => {
-            if (selectedGroup === null) {
-              setGroupSearch(event.target.value);
-            } else {
-              setSearch(event.target.value);
-              setSelectedRowKeys(new Set());
-            }
-          }}
+          label={
+            selectedCourse === null
+              ? "Search courses"
+              : selectedGroup === null
+                ? "Search groups"
+                : "Search cards"
+          }
+          placeholder={
+            selectedCourse === null
+              ? "Course name"
+              : selectedGroup === null
+                ? "Group name"
+                : "Text or answer"
+          }
+          value={activeSearch}
+          onChange={(event) => updateSearch(event.target.value)}
           sx={{
             width: { xs: "100%", sm: "auto" },
             flex: { sm: "1 1 220px" },
@@ -733,19 +909,12 @@ export function LibraryList() {
                   <SearchRounded fontSize="small" />
                 </InputAdornment>
               ),
-              endAdornment: (selectedGroup === null ? groupSearch : search) && (
+              endAdornment: activeSearch && (
                 <InputAdornment position="end">
                   <IconButton
                     aria-label="Clear search"
                     size="small"
-                    onClick={() => {
-                      if (selectedGroup === null) {
-                        setGroupSearch("");
-                      } else {
-                        setSearch("");
-                        setSelectedRowKeys(new Set());
-                      }
-                    }}
+                    onClick={() => updateSearch("")}
                   >
                     <CloseRounded fontSize="small" />
                   </IconButton>
@@ -765,9 +934,10 @@ export function LibraryList() {
             ml: { sm: "auto" },
           }}
         >
-          {selectedGroup === null && (
+          {selectedCourse === null && (
             <IconButton
-              aria-label="Add new group"
+              aria-label="Add new course"
+              title="Add new course"
               size="small"
               sx={{
                 width: 40,
@@ -776,16 +946,75 @@ export function LibraryList() {
                 borderColor: "divider",
                 borderRadius: 1,
               }}
-              disabled={isLoading || isImporting || isUpdatingSelection}
-              onClick={() => {
-                setGroupName("");
-                setGroupError(null);
-                setIsCreateGroupOpen(true);
-              }}
+              disabled={areCoursesLoading || isLoading}
+              onClick={() => openCourseDialog(null)}
             >
               <CreateNewFolderRounded fontSize="small" />
             </IconButton>
           )}
+          {selectedCourse !== null &&
+            selectedGroup === null &&
+            !builtInCourse && (
+              <IconButton
+                aria-label="Add new group"
+                title="Add new group"
+                size="small"
+                sx={{
+                  width: 40,
+                  height: 40,
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1,
+                }}
+                disabled={isLoading || isImporting || isUpdatingSelection}
+                onClick={() => {
+                  setGroupName("");
+                  setGroupError(null);
+                  setIsCreateGroupOpen(true);
+                }}
+              >
+                <CreateNewFolderRounded fontSize="small" />
+              </IconButton>
+            )}
+          {selectedGroup === null &&
+            selectedCourseOption &&
+            !builtInCourse &&
+            selectedCourse !== UNASSIGNED_COURSE_ID && (
+              <>
+                <IconButton
+                  aria-label="Edit course"
+                  title="Edit course"
+                  size="small"
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    border: 1,
+                    borderColor: "divider",
+                    borderRadius: 1,
+                  }}
+                  disabled={isSavingCourse}
+                  onClick={() => openCourseDialog(selectedCourseOption)}
+                >
+                  <EditRounded fontSize="small" />
+                </IconButton>
+                <IconButton
+                  aria-label="Delete course"
+                  title="Delete course"
+                  size="small"
+                  sx={{
+                    width: 40,
+                    height: 40,
+                    border: 1,
+                    borderColor: "divider",
+                    borderRadius: 1,
+                  }}
+                  disabled={isSavingCourse}
+                  onClick={() => setIsDeleteCourseOpen(true)}
+                >
+                  <DeleteOutlineRounded fontSize="small" />
+                </IconButton>
+              </>
+            )}
           {selectedRows.length > 0 && (
             <>
               <IconButton
@@ -854,23 +1083,26 @@ export function LibraryList() {
               )}
             </>
           )}
-          {selectedRows.length === 0 && !isBuiltInGroup && (
-            <IconButton
-              aria-label="Import CSV"
-              size="small"
-              sx={{
-                width: 40,
-                height: 40,
-                border: 1,
-                borderColor: "divider",
-                borderRadius: 1,
-              }}
-              disabled={isImporting || isUpdatingSelection}
-              onClick={() => setIsImportDialogOpen(true)}
-            >
-              <FileUploadRounded fontSize="small" />
-            </IconButton>
-          )}
+          {selectedCourse !== null &&
+            selectedRows.length === 0 &&
+            !builtInCourse &&
+            !isBuiltInGroup && (
+              <IconButton
+                aria-label="Import CSV"
+                size="small"
+                sx={{
+                  width: 40,
+                  height: 40,
+                  border: 1,
+                  borderColor: "divider",
+                  borderRadius: 1,
+                }}
+                disabled={isImporting || isUpdatingSelection}
+                onClick={() => setIsImportDialogOpen(true)}
+              >
+                <FileUploadRounded fontSize="small" />
+              </IconButton>
+            )}
           {selectedGroup !== null &&
             selectedRows.length === 0 &&
             !isBuiltInGroup && (
@@ -916,6 +1148,143 @@ export function LibraryList() {
           )}
         </Stack>
       </Stack>
+
+      <Dialog
+        open={isCourseDialogOpen}
+        onClose={() => {
+          if (!isSavingCourse) setIsCourseDialogOpen(false);
+        }}
+        aria-labelledby="course-dialog-title"
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+      >
+        <Box component="form" onSubmit={(event) => void saveCourse(event)}>
+          <DialogTitle id="course-dialog-title">
+            {editingCourse ? "Edit course" : "Add new course"}
+          </DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} sx={{ pt: 1 }}>
+              {courseError && (
+                <Alert severity="error">{courseError.replace(/\.$/, "")}</Alert>
+              )}
+              <TextField
+                autoFocus
+                required
+                fullWidth
+                label="Course name"
+                value={courseName}
+                disabled={isSavingCourse}
+                onChange={(event) => setCourseName(event.target.value)}
+              />
+              {contentOptions.some(
+                (option) =>
+                  !DEFAULT_CONTENT.some(
+                    (content) => content.key === option.key,
+                  ),
+              ) && (
+                <Box>
+                  <Typography variant="subtitle2">Groups</Typography>
+                  {contentOptions
+                    .filter(
+                      (option) =>
+                        !DEFAULT_CONTENT.some(
+                          (content) => content.key === option.key,
+                        ),
+                    )
+                    .map((option) => {
+                      const owner = allCourses.find(
+                        (course) => course.id === courseForGroup(option.key),
+                      );
+                      return (
+                        <FormControlLabel
+                          key={option.key}
+                          sx={{ display: "flex", alignItems: "flex-start" }}
+                          control={
+                            <Checkbox
+                              checked={courseSelection.includes(option.key)}
+                              disabled={isSavingCourse}
+                              onChange={(event) =>
+                                setCourseSelection((current) =>
+                                  event.target.checked
+                                    ? [...current, option.key]
+                                    : current.filter(
+                                        (group) => group !== option.key,
+                                      ),
+                                )
+                              }
+                            />
+                          }
+                          label={
+                            <Box sx={{ pt: 1 }}>
+                              <Typography>{option.label}</Typography>
+                              {owner && owner.id !== editingCourse && (
+                                <Typography
+                                  variant="caption"
+                                  color="text.secondary"
+                                >
+                                  {owner.name}
+                                </Typography>
+                              )}
+                            </Box>
+                          }
+                        />
+                      );
+                    })}
+                </Box>
+              )}
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
+            <Button
+              disabled={isSavingCourse}
+              onClick={() => setIsCourseDialogOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="contained" disabled={isSavingCourse}>
+              {editingCourse ? "Save" : "Create course"}
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
+
+      <Dialog
+        open={isDeleteCourseOpen}
+        onClose={() => {
+          if (!isSavingCourse) setIsDeleteCourseOpen(false);
+        }}
+        aria-labelledby="delete-course-title"
+        aria-describedby="delete-course-description"
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+      >
+        <DialogTitle id="delete-course-title">Delete course?</DialogTitle>
+        <DialogContent>
+          <Typography id="delete-course-description" color="text.secondary">
+            Delete {selectedCourseOption?.name}? Its groups and cards will be
+            kept in My Groups.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
+          <Button
+            autoFocus
+            disabled={isSavingCourse}
+            onClick={() => setIsDeleteCourseOpen(false)}
+          >
+            Cancel
+          </Button>
+          <Button
+            color="error"
+            variant="contained"
+            disabled={isSavingCourse}
+            onClick={() => void removeCourse()}
+          >
+            Delete course
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog
         open={isCreateGroupOpen}
@@ -1264,13 +1633,83 @@ export function LibraryList() {
         onClose={() => setMessage(null)}
       />
 
-      {isLoading || isImporting || isUpdatingSelection ? (
+      {isLoading || areCoursesLoading || isImporting || isUpdatingSelection ? (
         <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
           <CircularProgress aria-label="Loading library" />
         </Box>
+      ) : selectedCourse === null ? (
+        filteredCourses.length === 0 ? (
+          <Typography sx={{ p: 2 }}>No courses match your search.</Typography>
+        ) : (
+          <List aria-label="Library courses" disablePadding>
+            {filteredCourses.map((course) => {
+              const groupCount = contentOptions.filter(
+                (option) => courseForGroup(option.key) === course.id,
+              ).length;
+              return (
+                <React.Fragment key={course.id}>
+                  <ListItemButton
+                    component="button"
+                    type="button"
+                    onClick={() => {
+                      setSelectedCourse(course.id);
+                      setGroupSearch("");
+                      setError(null);
+                      setMessage(null);
+                    }}
+                    sx={{
+                      width: "100%",
+                      minHeight: 48,
+                      px: 1.5,
+                      py: 1,
+                      gap: 1.5,
+                    }}
+                  >
+                    <CollectionsBookmarkRounded
+                      color="primary"
+                      fontSize="small"
+                    />
+                    <Box
+                      sx={{
+                        flex: 1,
+                        minWidth: 0,
+                        display: "flex",
+                        flexWrap: "wrap",
+                        alignItems: "center",
+                        columnGap: 1,
+                      }}
+                    >
+                      <Typography
+                        sx={{
+                          flex: "1 0 auto",
+                          maxWidth: "100%",
+                          fontWeight: 700,
+                          overflowWrap: "anywhere",
+                        }}
+                      >
+                        {course.name}
+                      </Typography>
+                      <Typography
+                        variant="body2"
+                        color="text.secondary"
+                        sx={{ whiteSpace: "nowrap" }}
+                      >
+                        {groupCount} group{groupCount === 1 ? "" : "s"}
+                      </Typography>
+                    </Box>
+                    <ChevronRightRounded color="action" />
+                  </ListItemButton>
+                  <Divider component="li" />
+                </React.Fragment>
+              );
+            })}
+          </List>
+        )
       ) : selectedGroup === null ? (
         filteredGroups.length === 0 && groupSearch.trim() ? (
           <Typography sx={{ p: 2 }}>No groups match your search.</Typography>
+        ) : filteredGroups.length === 0 ? (
+          <Typography sx={{ p: 2 }}>No groups in this course yet.</Typography>
         ) : (
           <List aria-label="Library groups" disablePadding>
             {[true, false].map((builtIn) => {
