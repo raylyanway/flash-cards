@@ -35,7 +35,10 @@ test("courses preserve and organize library data", async () => {
     assert.deepEqual(await library.getCourseGroups(), [
       { group: "Legacy", courseId: firstCourse },
     ]);
-    await library.saveLibraryCourse(firstCourse, "Renamed course", ["Legacy"]);
+    await library.saveLibraryCourse(firstCourse, "Renamed course", [
+      "Legacy",
+      "food",
+    ]);
     assert.equal((await library.getLibraryCourses())[0].name, "Renamed course");
     await library.createLibraryGroup("New group", firstCourse);
     await library.addLibraryCard("New group", "word", ["answer"]);
@@ -49,7 +52,7 @@ test("courses preserve and organize library data", async () => {
     const secondCourse = await library.saveLibraryCourse(
       null,
       "Second course",
-      ["Legacy"],
+      ["Legacy", "food"],
     );
     assert.equal(
       (await library.getCourseGroups()).find(
@@ -61,9 +64,40 @@ test("courses preserve and organize library data", async () => {
       library.saveLibraryCourse(library.DEFAULT_COURSES[0].id, "Changed", []),
       /cannot be changed/,
     );
+    assert.ok(
+      (await library.getLibraryCourses()).filter((course) =>
+        course.builtInGroups.includes("food"),
+      ).length === 2,
+    );
+    assert.equal(
+      (await library.getCourseGroups()).some((entry) => entry.group === "food"),
+      false,
+    );
+    await library.db.library.add({
+      group: "food",
+      text: "apple",
+      answers: "fruit",
+      learningProgress: { stage: 7, review: 123 },
+    });
+    await library.saveLibraryCourse(firstCourse, "Renamed course", [
+      "New group",
+    ]);
+    const storedCourses = await library.getLibraryCourses();
+    assert.deepEqual(
+      storedCourses.find((course) => course.id === firstCourse).builtInGroups,
+      [],
+    );
+    assert.deepEqual(
+      storedCourses.find((course) => course.id === secondCourse).builtInGroups,
+      ["food"],
+    );
+    assert.ok(library.DEFAULT_COURSES[0].groups.includes("food"));
+    assert.equal((await library.getProgressForGroup("food")).apple.stage, 7);
     await assert.rejects(
-      library.saveLibraryCourse(null, "Invalid", ["food"]),
-      /Built-in/,
+      library.saveLibraryCourse(library.UNASSIGNED_COURSE_ID, "My Groups", [
+        "food",
+      ]),
+      /cannot be changed/,
     );
     await assert.rejects(
       library.createLibraryGroup(

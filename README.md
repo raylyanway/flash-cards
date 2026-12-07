@@ -20,9 +20,12 @@ refer to `DEFAULT_CONTENT`. Built-in course membership cannot be edited.
 
 Custom groups not assigned to a course appear in My Groups. Custom courses can
 be renamed, deleted, and edited to move groups between courses. Deleting a
-course moves its groups to My Groups without deleting cards or progress. CSV
+course moves its custom groups to My Groups without deleting cards or progress. CSV
 imports into a course create groups there and reject groups that belong to a
 different course.
+
+Custom courses can also include built-in groups. These groups remain in their
+built-in courses, share their existing progress, and never appear in My Groups.
 
 Existing installations must delete the `flashCardsDB` IndexedDB database before
 using the single-version schema. This removes locally stored cards, progress,

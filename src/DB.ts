@@ -281,7 +281,9 @@ export async function saveLibraryCourse(
 ) {
   const courseName = name.trim();
   if (!courseName) throw new Error("Course name is required.");
-  assertNoBuiltInGroups(groups, "moved to another course");
+  const builtInGroupKeys = new Set(DEFAULT_CONTENT.map((option) => option.key));
+  const builtInGroups = groups.filter((group) => builtInGroupKeys.has(group));
+  const customGroups = groups.filter((group) => !builtInGroupKeys.has(group));
   const courseId = id ?? crypto.randomUUID();
   if (
     courseId === UNASSIGNED_COURSE_ID ||
@@ -318,19 +320,19 @@ export async function saveLibraryCourse(
       if (groups.some((group) => !availableGroups.has(group))) {
         throw new Error("A selected group no longer exists.");
       }
-      await db.courses.put({ id: courseId, name: courseName });
+      await db.courses.put({ id: courseId, name: courseName, builtInGroups });
       const previousGroups = await db.courseGroups
         .where("courseId")
         .equals(courseId)
         .toArray();
-      const selectedGroups = new Set(groups);
+      const selectedGroups = new Set(customGroups);
       await db.courseGroups.bulkDelete(
         previousGroups
           .filter(({ group }) => !selectedGroups.has(group))
           .map(({ group }) => group),
       );
       await db.courseGroups.bulkPut(
-        groups.map((group) => ({ group, courseId })),
+        customGroups.map((group) => ({ group, courseId })),
       );
     },
   );

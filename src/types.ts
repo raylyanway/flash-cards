@@ -36,6 +36,7 @@ export type ContentOption = {
 export type LibraryCourse = {
   id: string;
   name: string;
+  builtInGroups?: string[];
 };
 
 export type CourseGroup = {

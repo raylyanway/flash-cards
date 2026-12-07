@@ -252,6 +252,22 @@ export function LibraryList() {
       ?.id ??
     courseGroups.find((entry) => entry.group === group)?.courseId ??
     UNASSIGNED_COURSE_ID;
+  const courseHasGroup = (courseId: string | null, group: string) => {
+    if (DEFAULT_CONTENT.some((option) => option.key === group)) {
+      return (
+        DEFAULT_COURSES.some(
+          (course) =>
+            course.id === courseId &&
+            course.groups.some((key) => key === group),
+        ) ||
+        courses.some(
+          (course) =>
+            course.id === courseId && course.builtInGroups?.includes(group),
+        )
+      );
+    }
+    return courseForGroup(group) === courseId;
+  };
   const filteredCourses = allCourses.filter((course) =>
     course.name
       .toLocaleLowerCase()
@@ -259,7 +275,7 @@ export function LibraryList() {
   );
   const filteredGroups = contentOptions.filter(
     (option) =>
-      courseForGroup(option.key) === selectedCourse &&
+      courseHasGroup(selectedCourse, option.key) &&
       option.label
         .toLocaleLowerCase()
         .includes(groupSearch.trim().toLocaleLowerCase()),
@@ -429,9 +445,12 @@ export function LibraryList() {
     setCourseName(course?.name ?? "");
     setCourseSelection(
       course
-        ? courseGroups
-            .filter((entry) => entry.courseId === course.id)
-            .map((entry) => entry.group)
+        ? [
+            ...(course.builtInGroups ?? []),
+            ...courseGroups
+              .filter((entry) => entry.courseId === course.id)
+              .map((entry) => entry.group),
+          ]
         : [],
     );
     setCourseError(null);
@@ -469,7 +488,7 @@ export function LibraryList() {
       setSelectedCourse(null);
       setGroupSearch("");
       setError(null);
-      setMessage("Course deleted. Its groups were moved to My Groups.");
+      setMessage("Course deleted. Custom groups were moved to My Groups.");
     } catch (deleteError) {
       setError(
         deleteError instanceof Error
@@ -1177,60 +1196,52 @@ export function LibraryList() {
                 disabled={isSavingCourse}
                 onChange={(event) => setCourseName(event.target.value)}
               />
-              {contentOptions.some(
-                (option) =>
-                  !DEFAULT_CONTENT.some(
-                    (content) => content.key === option.key,
-                  ),
-              ) && (
+              {contentOptions.length > 0 && (
                 <Box>
                   <Typography variant="subtitle2">Groups</Typography>
-                  {contentOptions
-                    .filter(
-                      (option) =>
-                        !DEFAULT_CONTENT.some(
-                          (content) => content.key === option.key,
-                        ),
-                    )
-                    .map((option) => {
-                      const owner = allCourses.find(
-                        (course) => course.id === courseForGroup(option.key),
-                      );
-                      return (
-                        <FormControlLabel
-                          key={option.key}
-                          sx={{ display: "flex", alignItems: "flex-start" }}
-                          control={
-                            <Checkbox
-                              checked={courseSelection.includes(option.key)}
-                              disabled={isSavingCourse}
-                              onChange={(event) =>
-                                setCourseSelection((current) =>
-                                  event.target.checked
-                                    ? [...current, option.key]
-                                    : current.filter(
-                                        (group) => group !== option.key,
-                                      ),
-                                )
-                              }
-                            />
-                          }
-                          label={
-                            <Box sx={{ pt: 1 }}>
-                              <Typography>{option.label}</Typography>
-                              {owner && owner.id !== editingCourse && (
-                                <Typography
-                                  variant="caption"
-                                  color="text.secondary"
-                                >
-                                  {owner.name}
-                                </Typography>
-                              )}
-                            </Box>
-                          }
-                        />
-                      );
-                    })}
+                  {contentOptions.map((option) => {
+                    const isBuiltIn = DEFAULT_CONTENT.some(
+                      (content) => content.key === option.key,
+                    );
+                    const owner = allCourses.find(
+                      (course) => course.id === courseForGroup(option.key),
+                    );
+                    return (
+                      <FormControlLabel
+                        key={option.key}
+                        sx={{ display: "flex", alignItems: "flex-start" }}
+                        control={
+                          <Checkbox
+                            checked={courseSelection.includes(option.key)}
+                            disabled={isSavingCourse}
+                            onChange={(event) =>
+                              setCourseSelection((current) =>
+                                event.target.checked
+                                  ? [...current, option.key]
+                                  : current.filter(
+                                      (group) => group !== option.key,
+                                    ),
+                              )
+                            }
+                          />
+                        }
+                        label={
+                          <Box sx={{ pt: 1 }}>
+                            <Typography>{option.label}</Typography>
+                            {(isBuiltIn ||
+                              (owner && owner.id !== editingCourse)) && (
+                              <Typography
+                                variant="caption"
+                                color="text.secondary"
+                              >
+                                {isBuiltIn ? "Built-in" : owner?.name}
+                              </Typography>
+                            )}
+                          </Box>
+                        }
+                      />
+                    );
+                  })}
                 </Box>
               )}
             </Stack>
@@ -1263,8 +1274,8 @@ export function LibraryList() {
         <DialogTitle id="delete-course-title">Delete course?</DialogTitle>
         <DialogContent>
           <Typography id="delete-course-description" color="text.secondary">
-            Delete {selectedCourseOption?.name}? Its groups and cards will be
-            kept in My Groups.
+            Delete {selectedCourseOption?.name}? Custom groups will move to My
+            Groups. Built-in groups will remain unchanged.
           </Typography>
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 3, gap: 1 }}>
@@ -1679,8 +1690,8 @@ export function LibraryList() {
                       </Typography>
                     </ListItem>
                     {section.courses.map((course) => {
-                      const groupCount = contentOptions.filter(
-                        (option) => courseForGroup(option.key) === course.id,
+                      const groupCount = contentOptions.filter((option) =>
+                        courseHasGroup(course.id, option.key),
                       ).length;
                       return (
                         <React.Fragment key={course.id}>
