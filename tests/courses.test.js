@@ -7,10 +7,42 @@ test("courses preserve and organize library data", async (context) => {
   const vite = await createServer({
     configFile: false,
     server: { middlewareMode: true },
+    optimizeDeps: { noDiscovery: true, include: [] },
     appType: "custom",
   });
   const library = await vite.ssrLoadModule("/src/db.ts");
   try {
+    await context.test(
+      "sessions distinguish identical words across groups",
+      async () => {
+        const {
+          countSessionStages,
+          getNextSessionCard,
+          getSessionNextDueTimestamp,
+        } = await vite.ssrLoadModule("/src/utils/cardProgress.ts");
+        const cards = [
+          { group: "first", text: "same" },
+          { group: "second", text: "same" },
+        ];
+        const progress = {
+          first: { same: { stage: 5, review: 10 } },
+          second: { same: { stage: 1, review: 20 } },
+        };
+        assert.equal(
+          getNextSessionCard(cards, progress, "first", 20).group,
+          "second",
+        );
+        assert.equal(getSessionNextDueTimestamp(cards, progress, "first"), 10);
+        assert.equal(getNextSessionCard(cards, progress, "first", 5), null);
+        assert.equal(
+          getNextSessionCard(cards, progress, "first", 10).group,
+          "first",
+        );
+        const counts = countSessionStages(cards, progress, "first");
+        assert.equal(counts[1], 1);
+        assert.equal(counts[5], 1);
+      },
+    );
     await context.test(
       "course progress is weighted by card count",
       async () => {
@@ -83,6 +115,42 @@ test("courses preserve and organize library data", async (context) => {
           entry.group === "New group" && entry.courseId === firstCourse,
       ),
     );
+    await context.test(
+      "learning loads unique groups and saves their progress independently",
+      async () => {
+        await library.addLibraryCard("New group", "hello", ["another answer"]);
+        const { useAppStore } = await vite.ssrLoadModule(
+          "/src/store/useAppStore.ts",
+        );
+        await useAppStore
+          .getState()
+          .loadLearningGroups(["Legacy", "New group", "Legacy"]);
+        const session = useAppStore.getState();
+        assert.equal(
+          session.cards.filter((card) => card.text === "hello").length,
+          2,
+        );
+        assert.equal(session.progress.Legacy.hello.stage, 5);
+        assert.equal(session.progress["New group"].hello.stage, 0);
+        assert.equal(session.learningSessionReady, true);
+        await session.setProgress({
+          "New group": {
+            ...session.progress["New group"],
+            hello: { stage: 1, review: 456 },
+          },
+        });
+        assert.equal(
+          (await library.getProgressForGroup("Legacy")).hello.stage,
+          5,
+        );
+        assert.equal(
+          (await library.getProgressForGroup("New group")).hello.stage,
+          1,
+        );
+        session.setSelectedCourseIds([library.DEFAULT_COURSES[0].id]);
+        assert.equal(useAppStore.getState().learningSessionReady, false);
+      },
+    );
 
     const secondCourse = await library.saveLibraryCourse(
       null,
@@ -106,6 +174,24 @@ test("courses preserve and organize library data", async (context) => {
     );
     assert.equal(
       (await library.getCourseGroups()).some((entry) => entry.group === "food"),
+      false,
+    );
+    const sharedGroups = library.getCourseGroupKeys(
+      [library.DEFAULT_COURSES[0].id, firstCourse, secondCourse],
+      await library.getContentOptions(),
+      await library.getLibraryCourses(),
+      await library.getCourseGroups(),
+    );
+    assert.equal(sharedGroups.filter((group) => group === "food").length, 1);
+    assert.equal(
+      library
+        .getCourseGroupKeys(
+          [library.UNASSIGNED_COURSE_ID],
+          await library.getContentOptions(),
+          await library.getLibraryCourses(),
+          await library.getCourseGroups(),
+        )
+        .includes("food"),
       false,
     );
     await library.db.library.add({

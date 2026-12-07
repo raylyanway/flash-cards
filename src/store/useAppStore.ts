@@ -3,6 +3,7 @@ import { createJSONStorage, persist, StateStorage } from "zustand/middleware";
 import {
   db,
   DEFAULT_CONTENT,
+  DEFAULT_COURSES,
   getContentOptions,
   getProgressForGroup,
   initializeGroupContent,
@@ -37,8 +38,10 @@ export type AppState = {
   initialized: boolean;
   contentOptions: ContentOption[];
   cards: Card[];
+  learningSessionReady: boolean;
   currentCard: Card | null;
   currentGroup: string;
+  selectedCourseIds: string[];
   now: number;
   progress: ProgressMap;
   theme: ThemePreference;
@@ -50,11 +53,13 @@ export type AppState = {
 export type AppActions = {
   initialize: () => Promise<void>;
   loadGroupData: (group: string) => Promise<void>;
+  loadLearningGroups: (groups: string[]) => Promise<void>;
   refreshContentOptions: (preferredGroup?: string) => Promise<ContentOption[]>;
   setContentOptions: (options: ContentOption[]) => void;
   setCards: (cards: Card[]) => void;
   setCurrentCard: (card: Card | null) => void;
   setCurrentGroup: (group: string) => void;
+  setSelectedCourseIds: (courseIds: string[]) => void;
   setNow: (now: number) => void;
   setProgress: (progress: ProgressMap) => Promise<void>;
   setTheme: (theme: ThemePreference) => void;
@@ -71,8 +76,10 @@ const DEFAULT_STATE: AppState = {
   initialized: false,
   contentOptions: DEFAULT_CONTENT,
   cards: [],
+  learningSessionReady: false,
   currentCard: null,
   currentGroup: DEFAULT_GROUP,
+  selectedCourseIds: [DEFAULT_COURSES[0].id],
   now: Date.now(),
   progress: {},
   theme: DEFAULT_THEME,
@@ -122,8 +129,41 @@ export const useAppStore = create<AppStore>()(
         await saveProgressForGroup(group, nextProgress);
         set((prev) => ({
           cards: loadedCards,
+          learningSessionReady: false,
           currentGroup: group,
           progress: { ...prev.progress, [group]: nextProgress },
+        }));
+      },
+
+      loadLearningGroups: async (groups: string[]) => {
+        const uniqueGroups = [...new Set(groups)];
+        if (uniqueGroups.length === 0)
+          throw new Error("Select a course with groups to learn.");
+        const loaded = await Promise.all(
+          uniqueGroups.map(async (group) => {
+            const cards = await initializeGroupContent(group);
+            const storedProgress = await getProgressForGroup(group);
+            const groupProgress = initializeMissingProgress(
+              cards,
+              storedProgress,
+            );
+            await saveProgressForGroup(group, groupProgress);
+            return { group, cards, groupProgress };
+          }),
+        );
+        set((previous) => ({
+          cards: loaded.flatMap(({ group, cards }) =>
+            cards.map((card) => ({ ...card, group })),
+          ),
+          currentCard: null,
+          learningSessionReady: true,
+          currentGroup: uniqueGroups[0],
+          progress: {
+            ...previous.progress,
+            ...Object.fromEntries(
+              loaded.map(({ group, groupProgress }) => [group, groupProgress]),
+            ),
+          },
         }));
       },
 
@@ -144,6 +184,8 @@ export const useAppStore = create<AppStore>()(
       setCards: (cards) => set({ cards }),
       setCurrentCard: (currentCard) => set({ currentCard }),
       setCurrentGroup: (group) => set({ currentGroup: group }),
+      setSelectedCourseIds: (selectedCourseIds) =>
+        set({ selectedCourseIds, learningSessionReady: false }),
       setNow: (now) => set({ now }),
       setProgress: async (progress) => {
         await Promise.all(
@@ -164,6 +206,7 @@ export const useAppStore = create<AppStore>()(
       partialize: (state) => ({
         theme: state.theme,
         currentGroup: state.currentGroup,
+        selectedCourseIds: state.selectedCourseIds,
         isLeftHanded: state.isLeftHanded,
         autoPronounce: state.autoPronounce,
       }),

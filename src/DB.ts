@@ -266,6 +266,42 @@ export const DEFAULT_COURSES = [
 
 export const UNASSIGNED_COURSE_ID = "my-groups";
 
+export function getCourseGroupKeys(
+  courseIds: string[],
+  options: ContentOption[],
+  courses: LibraryCourse[],
+  assignments: CourseGroup[],
+) {
+  const selected = new Set(courseIds);
+  const builtInGroups = new Set(DEFAULT_CONTENT.map((option) => option.key));
+  return options
+    .filter((option) => {
+      if (builtInGroups.has(option.key)) {
+        return (
+          DEFAULT_COURSES.some(
+            (course) =>
+              selected.has(course.id) &&
+              course.groups.some((group) => group === option.key),
+          ) ||
+          courses.some(
+            (course) =>
+              selected.has(course.id) &&
+              course.builtInGroups?.includes(option.key),
+          )
+        );
+      }
+      const owner =
+        assignments.find((entry) => entry.group === option.key)?.courseId ??
+        UNASSIGNED_COURSE_ID;
+      return (
+        selected.has(owner) &&
+        (owner === UNASSIGNED_COURSE_ID ||
+          courses.some((course) => course.id === owner))
+      );
+    })
+    .map((option) => option.key);
+}
+
 export async function getLibraryCourses() {
   return db.courses.toArray();
 }
