@@ -11,12 +11,14 @@ export function createAppTheme(mode: "light" | "dark") {
     palette: {
       mode,
       primary: {
+        main: isLight ? "#386ab0" : "#8db7f2",
+        light: isLight ? "#6e9dd9" : "#c0d7fa",
+        dark: isLight ? "#234b80" : "#5c89c6",
+      },
+      secondary: {
         main: isLight ? "#087f8c" : "#48c6c8",
         light: isLight ? "#36aeb4" : "#8ce2de",
         dark: isLight ? "#075e68" : "#1a8d94",
-      },
-      secondary: {
-        main: isLight ? "#ef8354" : "#ff9d73",
       },
       background: {
         default: isLight ? "#f6f7f2" : "#101c21",
