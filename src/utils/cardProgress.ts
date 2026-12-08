@@ -31,6 +31,9 @@ export const LEARNING_STAGES = [
 ] as const;
 
 export const MASTERED_STAGE = LEARNING_STAGES.length - 1;
+export const DEFAULT_REVIEW_INTERVALS = LEARNING_STAGES.slice(1, -1).map(
+  (stage) => stage.delay,
+);
 
 export function getLibraryProgress(
   groups: string[],
@@ -65,12 +68,14 @@ export function gradeProgress(
   entry: ProgressEntry,
   correct: boolean,
   now: number,
+  intervals: readonly number[] = DEFAULT_REVIEW_INTERVALS,
 ): ProgressEntry {
   const stage = correct
     ? Math.min(MASTERED_STAGE, entry.stage + 1)
     : Math.max(0, entry.stage - 1);
+  const intervalIndex = Math.max(stage, 1) - 1;
   const delay =
-    stage === 0 ? LEARNING_STAGES[1].delay : LEARNING_STAGES[stage].delay;
+    intervals[intervalIndex] ?? DEFAULT_REVIEW_INTERVALS[intervalIndex];
   return {
     ...entry,
     stage,
@@ -91,8 +96,29 @@ export function initializeMissingProgress(
   return next;
 }
 
-export function getStageName(stage: number) {
-  return LEARNING_STAGES[stage]?.label ?? "Unknown";
+export function getStageName(
+  stage: number,
+  intervals: readonly number[] = DEFAULT_REVIEW_INTERVALS,
+) {
+  if (stage === 0 || stage === MASTERED_STAGE)
+    return LEARNING_STAGES[stage].label;
+  const interval = intervals[stage - 1];
+  if (interval === undefined) return "Unknown";
+  let seconds = Math.floor(interval / SECOND);
+  const parts: string[] = [];
+  for (const [unit, label] of [
+    [DAY / SECOND, "d"],
+    [HOUR / SECOND, "h"],
+    [MINUTE / SECOND, "m"],
+    [1, "s"],
+  ] as const) {
+    const value = Math.floor(seconds / unit);
+    if (value) {
+      parts.push(`${value}${label}`);
+      seconds %= unit;
+    }
+  }
+  return parts.join(" ") || "0s";
 }
 
 export function getAnswerText(card: Card) {

@@ -15,7 +15,10 @@ import type {
   ProgressMap,
   ThemePreference,
 } from "../types";
-import { initializeMissingProgress } from "../utils/cardProgress";
+import {
+  DEFAULT_REVIEW_INTERVALS,
+  initializeMissingProgress,
+} from "../utils/cardProgress";
 
 const dbStorage: StateStorage = {
   getItem: async (name: string): Promise<string | null> => {
@@ -50,6 +53,7 @@ export type AppState = {
   autoPronounceAnswer: boolean;
   autoMode: boolean;
   reverseCards: boolean;
+  reviewIntervals: number[];
   libraryNavOpen: boolean;
 };
 
@@ -72,6 +76,7 @@ export type AppActions = {
   setAutoPronounceAnswer: (autoPronounceAnswer: boolean) => void;
   setAutoMode: (autoMode: boolean) => void;
   setReverseCards: (reverseCards: boolean) => void;
+  setReviewIntervals: (reviewIntervals: number[]) => void;
   setLibraryNavOpen: (open: boolean) => void;
   setHasHydrated: (hydrated: boolean) => void;
 };
@@ -95,6 +100,7 @@ const DEFAULT_STATE: AppState = {
   autoPronounceAnswer: false,
   autoMode: false,
   reverseCards: false,
+  reviewIntervals: DEFAULT_REVIEW_INTERVALS,
   libraryNavOpen: false,
 };
 
@@ -214,6 +220,7 @@ export const useAppStore = create<AppStore>()(
         set({ autoPronounceAnswer }),
       setAutoMode: (autoMode) => set({ autoMode }),
       setReverseCards: (reverseCards) => set({ reverseCards }),
+      setReviewIntervals: (reviewIntervals) => set({ reviewIntervals }),
       setLibraryNavOpen: (libraryNavOpen: boolean) => set({ libraryNavOpen }),
     }),
     {
@@ -228,6 +235,7 @@ export const useAppStore = create<AppStore>()(
         autoPronounceAnswer: state.autoPronounceAnswer,
         autoMode: state.autoMode,
         reverseCards: state.reverseCards,
+        reviewIntervals: state.reviewIntervals,
       }),
       version: 1,
       onRehydrateStorage: (state) => () => state.setHasHydrated(true),

@@ -149,7 +149,12 @@ export function useLearningSession({
     gradingRef.current = true;
     const nextProgress = {
       ...progressRef.current[group],
-      [currentCard.text]: gradeProgress(currentProgress, correct, Date.now()),
+      [currentCard.text]: gradeProgress(
+        currentProgress,
+        correct,
+        Date.now(),
+        useAppStore.getState().reviewIntervals,
+      ),
     };
     progressRef.current = { ...progressRef.current, [group]: nextProgress };
     setResultClass(correct ? "correct" : "wrong");

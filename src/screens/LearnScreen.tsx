@@ -134,6 +134,7 @@ function LearningSessionScreen() {
   const isLeftHanded = useAppStore((state) => state.isLeftHanded);
   const now = useAppStore((state) => state.now);
   const progress = useAppStore((state) => state.progress);
+  const reviewIntervals = useAppStore((state) => state.reviewIntervals);
   const stageCounts = useMemo(
     () => countSessionStages(cards, progress, currentGroup),
     [cards, progress, currentGroup],
@@ -189,11 +190,11 @@ function LearningSessionScreen() {
   useEffect(() => {
     if (feedbackLabel) setLastFeedbackLabel(feedbackLabel);
   }, [feedbackLabel]);
-  const progressStages = LEARNING_STAGES.map((stage, index) => {
+  const progressStages = LEARNING_STAGES.map((_, index) => {
     const color = getStageBadgeColor(index);
     return {
-      key: stage.label,
-      label: stage.label,
+      key: index,
+      label: getStageName(index, reviewIntervals),
       count: stageCounts[index],
       color: color === "default" ? "grey.600" : `${color}.main`,
     };
@@ -329,7 +330,7 @@ function LearningSessionScreen() {
             >
               <StatusBadge
                 color={getStageBadgeColor(currentStage)}
-                label={getStageName(currentStage)}
+                label={getStageName(currentStage, reviewIntervals)}
               />
             </Box>
           )}

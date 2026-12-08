@@ -5,6 +5,7 @@ import {
   DevicesRounded,
   LightModeRounded,
   PaletteRounded,
+  RestartAltRounded,
   SettingsRounded,
   StorageRounded,
 } from "@mui/icons-material";
@@ -12,9 +13,14 @@ import {
 import {
   Box,
   Button,
+  Dialog,
+  DialogActions,
+  DialogTitle,
   FormControlLabel,
+  MenuItem,
   Stack,
   Switch,
+  TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -22,10 +28,31 @@ import {
 import { useColorScheme } from "@mui/material/styles";
 import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "../components/PageHeader";
+import { ScrollFadeDialogContent } from "../components/SearchableDialogParts";
 import { TimedAlert } from "../components/TimedAlert";
 import { deleteAppDatabase } from "../db";
 import { useAppStore } from "../store/useAppStore";
 import type { ThemePreference } from "../types";
+import { DEFAULT_REVIEW_INTERVALS } from "../utils/cardProgress";
+
+const INTERVAL_UNITS = [
+  { value: "days", milliseconds: 86_400_000 },
+  { value: "hours", milliseconds: 3_600_000 },
+  { value: "minutes", milliseconds: 60_000 },
+  { value: "seconds", milliseconds: 1_000 },
+] as const;
+
+type IntervalUnit = (typeof INTERVAL_UNITS)[number]["value"];
+type IntervalDraft = { value: string; unit: IntervalUnit };
+
+function makeIntervalDraft(intervals: readonly number[]): IntervalDraft[] {
+  return intervals.map((interval) => {
+    const unit =
+      INTERVAL_UNITS.find((option) => interval % option.milliseconds === 0) ??
+      INTERVAL_UNITS[3];
+    return { value: String(interval / unit.milliseconds), unit: unit.value };
+  });
+}
 
 function SettingsSection({
   icon,
@@ -86,6 +113,11 @@ export function SettingsScreen() {
   const setAutoMode = useAppStore((state) => state.setAutoMode);
   const reverseCards = useAppStore((state) => state.reverseCards);
   const setReverseCards = useAppStore((state) => state.setReverseCards);
+  const reviewIntervals = useAppStore((state) => state.reviewIntervals);
+  const setReviewIntervals = useAppStore((state) => state.setReviewIntervals);
+  const [intervalDialogOpen, setIntervalDialogOpen] = useState(false);
+  const [intervalDraft, setIntervalDraft] = useState<IntervalDraft[]>([]);
+  const [intervalError, setIntervalError] = useState<string | null>(null);
   const [databaseAlert, setDatabaseAlert] = useState<{
     severity: "success" | "error";
     message: string;
@@ -239,6 +271,18 @@ export function SettingsScreen() {
             />
           </Stack>
         </SettingsSection>
+        <SettingsSection title="Review intervals" icon={<AutoStoriesRounded />}>
+          <Button
+            variant="outlined"
+            onClick={() => {
+              setIntervalDraft(makeIntervalDraft(reviewIntervals));
+              setIntervalError(null);
+              setIntervalDialogOpen(true);
+            }}
+          >
+            Edit intervals
+          </Button>
+        </SettingsSection>
         <SettingsSection title="Data" icon={<StorageRounded />}>
           <Typography variant="body2" sx={{ fontWeight: 700 }}>
             Delete database
@@ -258,6 +302,146 @@ export function SettingsScreen() {
           </Button>
         </SettingsSection>
       </Box>
+      <Dialog
+        open={intervalDialogOpen}
+        onClose={() => setIntervalDialogOpen(false)}
+        aria-labelledby="review-intervals-title"
+        maxWidth="xs"
+        fullWidth
+        slotProps={{ paper: { sx: { borderRadius: 2 } } }}
+      >
+        <Box
+          component="form"
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            const intervals = intervalDraft.map((item) => {
+              const value = Number(item.value);
+              const unit = INTERVAL_UNITS.find(
+                (option) => option.value === item.unit,
+              )!;
+              return Number.isSafeInteger(value) && value > 0
+                ? value * unit.milliseconds
+                : NaN;
+            });
+            if (
+              intervals.length !== DEFAULT_REVIEW_INTERVALS.length ||
+              intervals.some(
+                (interval) =>
+                  !Number.isSafeInteger(interval) ||
+                  interval > 3_153_600_000_000,
+              )
+            ) {
+              setIntervalError(
+                "Enter a whole number greater than zero for each interval, up to 100 years.",
+              );
+              return;
+            }
+            setReviewIntervals(intervals);
+            setIntervalDialogOpen(false);
+          }}
+          sx={{ display: "flex", flexDirection: "column", minHeight: 0 }}
+        >
+          <DialogTitle id="review-intervals-title">
+            Review intervals
+          </DialogTitle>
+          {intervalError && (
+            <TimedAlert
+              severity="error"
+              message={intervalError}
+              onClose={() => setIntervalError(null)}
+              sx={{ mx: 3, mb: 2 }}
+            />
+          )}
+          <ScrollFadeDialogContent
+            contentKey={intervalDialogOpen ? "review-intervals" : null}
+          >
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+              Changes apply to future reviews.
+            </Typography>
+            <Stack spacing={1.5}>
+              {intervalDraft.map((item, index) => (
+                <Box
+                  key={index}
+                  sx={{
+                    display: "grid",
+                    gridTemplateColumns:
+                      "auto minmax(0, 1fr) minmax(110px, 1fr)",
+                    alignItems: "center",
+                    gap: 1,
+                  }}
+                >
+                  <Typography variant="body2" sx={{ width: 65 }}>
+                    Stage {index + 1}
+                  </Typography>
+                  <TextField
+                    size="small"
+                    type="number"
+                    value={item.value}
+                    slotProps={{
+                      htmlInput: {
+                        min: 1,
+                        step: 1,
+                        "aria-label": `Stage ${index + 1} interval`,
+                      },
+                    }}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setIntervalDraft((current) =>
+                        current.map((entry, entryIndex) =>
+                          entryIndex === index ? { ...entry, value } : entry,
+                        ),
+                      );
+                    }}
+                  />
+                  <TextField
+                    select
+                    size="small"
+                    value={item.unit}
+                    slotProps={{
+                      select: {
+                        inputProps: {
+                          "aria-label": `Stage ${index + 1} interval unit`,
+                        },
+                      },
+                    }}
+                    onChange={(event) => {
+                      const unit = event.target.value as IntervalUnit;
+                      setIntervalDraft((current) =>
+                        current.map((entry, entryIndex) =>
+                          entryIndex === index ? { ...entry, unit } : entry,
+                        ),
+                      );
+                    }}
+                  >
+                    {INTERVAL_UNITS.map((unit) => (
+                      <MenuItem key={unit.value} value={unit.value}>
+                        {unit.value}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                </Box>
+              ))}
+            </Stack>
+          </ScrollFadeDialogContent>
+          <DialogActions sx={{ px: 3, py: 2, gap: 1, flexWrap: "wrap" }}>
+            <Button
+              startIcon={<RestartAltRounded />}
+              onClick={() => {
+                setIntervalDraft(makeIntervalDraft(DEFAULT_REVIEW_INTERVALS));
+                setIntervalError(null);
+              }}
+              sx={{ mr: "auto" }}
+            >
+              Reset defaults
+            </Button>
+            <Button onClick={() => setIntervalDialogOpen(false)}>Cancel</Button>
+            <Button type="submit" variant="contained">
+              Save
+            </Button>
+          </DialogActions>
+        </Box>
+      </Dialog>
     </>
   );
 }
