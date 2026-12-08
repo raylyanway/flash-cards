@@ -386,6 +386,156 @@ test("courses preserve and organize library data", async (context) => {
       },
     );
     await context.test(
+      "auto mode reveals and grades cards without interaction",
+      async () => {
+        const originalWindow = globalThis.window;
+        const originalDocument = globalThis.document;
+        const originalSpeech = globalThis.speechSynthesis;
+        const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
+        const window = new Window();
+        globalThis.window = window;
+        globalThis.document = window.document;
+        globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        const speech = {
+          getVoices: () => [],
+          cancel: () => {},
+          speak: () => {},
+        };
+        window.speechSynthesis = speech;
+        globalThis.speechSynthesis = speech;
+        const setTimeout = window.setTimeout.bind(window);
+        const clearTimeout = window.clearTimeout.bind(window);
+        const timers = new Map();
+        let nextTimer = 100000;
+        window.setTimeout = (callback, delay, ...args) => {
+          if (delay === 3000 || delay === 1600) {
+            const id = nextTimer++;
+            timers.set(id, { callback, delay });
+            return id;
+          }
+          return setTimeout(callback, delay, ...args);
+        };
+        window.clearTimeout = (id) => {
+          if (id >= 100000) timers.delete(id);
+          else clearTimeout(id);
+        };
+        let root;
+        let previousState;
+        try {
+          const { useAppStore } = await vite.ssrLoadModule(
+            "/src/store/useAppStore.ts",
+          );
+          const { useLearningSession } = await vite.ssrLoadModule(
+            "/src/hooks/useLearningSession.ts",
+          );
+          const { getSessionNextDueTimestamp } = await vite.ssrLoadModule(
+            "/src/utils/cardProgress.ts",
+          );
+          const { createRoot } = await import("react-dom/client");
+          previousState = useAppStore.getState();
+          useAppStore.setState({
+            autoMode: false,
+            autoPronounce: false,
+            currentGroup: "first",
+            currentCard: null,
+            cards: [
+              { group: "first", text: "same" },
+              { group: "second", text: "same" },
+            ],
+            progress: {
+              first: { same: { stage: 0, review: 0 } },
+              second: { same: { stage: 0, review: 0 } },
+            },
+            setProgress: async (updates) => {
+              useAppStore.setState((state) => ({
+                progress: { ...state.progress, ...updates },
+              }));
+            },
+          });
+          let session;
+          function SessionHarness() {
+            const cards = useAppStore((state) => state.cards);
+            const progress = useAppStore((state) => state.progress);
+            session = useLearningSession({
+              nextDueTimestamp: getSessionNextDueTimestamp(
+                cards,
+                progress,
+                "first",
+              ),
+            });
+            return null;
+          }
+          const container = window.document.createElement("div");
+          window.document.body.append(container);
+          root = createRoot(container);
+          await act(async () => {
+            root.render(createElement(SessionHarness));
+          });
+          assert.equal(useAppStore.getState().currentCard.group, "first");
+          assert.equal(timers.size, 0);
+          await act(async () => {
+            useAppStore.getState().setAutoMode(true);
+          });
+          assert.equal(
+            [...timers.values()].filter((timer) => timer.delay === 3000).length,
+            1,
+          );
+          const firstTimer = [...timers.keys()][0];
+          await act(async () => {
+            useAppStore.getState().setNow(Date.now());
+          });
+          assert.ok(timers.has(firstTimer));
+          async function runTimer(delay) {
+            const entry = [...timers.entries()].find(
+              ([, timer]) => timer.delay === delay,
+            );
+            assert.ok(entry);
+            timers.delete(entry[0]);
+            await act(async () => {
+              entry[1].callback();
+            });
+          }
+          await runTimer(3000);
+          assert.equal(session.answerRevealed, true);
+          await runTimer(3000);
+          assert.equal(useAppStore.getState().progress.first.same.stage, 1);
+          assert.equal(useAppStore.getState().progress.second.same.stage, 0);
+          await runTimer(1600);
+          assert.equal(useAppStore.getState().currentCard.group, "second");
+          assert.equal(session.answerRevealed, false);
+          assert.equal(timers.size, 1);
+          await act(async () => {
+            useAppStore.getState().setAutoMode(false);
+          });
+          assert.equal(timers.size, 0);
+          await act(async () => {
+            useAppStore.getState().setAutoMode(true);
+          });
+          assert.equal(timers.size, 1);
+          await act(async () => {
+            session.stopLearningSession();
+          });
+          assert.equal(timers.size, 0);
+        } finally {
+          if (root)
+            await act(async () => {
+              root.unmount();
+            });
+          if (previousState) {
+            const { useAppStore } = await vite.ssrLoadModule(
+              "/src/store/useAppStore.ts",
+            );
+            useAppStore.setState(previousState, true);
+          }
+          globalThis.window = originalWindow;
+          globalThis.document = originalDocument;
+          globalThis.speechSynthesis = originalSpeech;
+          globalThis.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
+          window.close();
+        }
+      },
+    );
+    await context.test(
       "course progress is weighted by card count",
       async () => {
         const { getLibraryProgress, MASTERED_STAGE } = await vite.ssrLoadModule(

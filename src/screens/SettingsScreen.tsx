@@ -78,6 +78,8 @@ export function SettingsScreen() {
   const setIsLeftHanded = useAppStore((state) => state.setIsLeftHanded);
   const autoPronounce = useAppStore((state) => state.autoPronounce);
   const setAutoPronounce = useAppStore((state) => state.setAutoPronounce);
+  const autoMode = useAppStore((state) => state.autoMode);
+  const setAutoMode = useAppStore((state) => state.setAutoMode);
   const [databaseAlert, setDatabaseAlert] = useState<{
     severity: "success" | "error";
     message: string;
@@ -193,6 +195,17 @@ export function SettingsScreen() {
                 />
               }
               label="Automatically pronounce new cards"
+            />
+            <FormControlLabel
+              labelPlacement="start"
+              sx={{ m: 0, py: 1, justifyContent: "space-between", gap: 2 }}
+              control={
+                <Switch
+                  checked={autoMode}
+                  onChange={(event) => setAutoMode(event.target.checked)}
+                />
+              }
+              label="Automatically change cards"
             />
           </Stack>
         </SettingsSection>

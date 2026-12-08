@@ -175,6 +175,11 @@ function LearningSessionScreen() {
   );
   const answerScroll = useScrollFades(revealedAnswerText);
   useEffect(() => {
+    if (learning.answerRevealed && currentCard) {
+      setRevealedAnswerText(getAnswerText(currentCard));
+    }
+  }, [learning.answerRevealed, currentCard]);
+  useEffect(() => {
     if (feedbackLabel) setLastFeedbackLabel(feedbackLabel);
   }, [feedbackLabel]);
   const progressStages = LEARNING_STAGES.map((stage, index) => {

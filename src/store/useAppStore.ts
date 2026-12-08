@@ -47,6 +47,7 @@ export type AppState = {
   theme: ThemePreference;
   isLeftHanded: boolean;
   autoPronounce: boolean;
+  autoMode: boolean;
   libraryNavOpen: boolean;
 };
 
@@ -66,6 +67,7 @@ export type AppActions = {
   setTheme: (theme: ThemePreference) => void;
   setIsLeftHanded: (isLeftHanded: boolean) => void;
   setAutoPronounce: (autoPronounce: boolean) => void;
+  setAutoMode: (autoMode: boolean) => void;
   setLibraryNavOpen: (open: boolean) => void;
   setHasHydrated: (hydrated: boolean) => void;
 };
@@ -86,6 +88,7 @@ const DEFAULT_STATE: AppState = {
   theme: DEFAULT_THEME,
   isLeftHanded: false,
   autoPronounce: false,
+  autoMode: false,
   libraryNavOpen: false,
 };
 
@@ -201,6 +204,7 @@ export const useAppStore = create<AppStore>()(
       setTheme: (theme) => set({ theme }),
       setIsLeftHanded: (isLeftHanded) => set({ isLeftHanded }),
       setAutoPronounce: (autoPronounce) => set({ autoPronounce }),
+      setAutoMode: (autoMode) => set({ autoMode }),
       setLibraryNavOpen: (libraryNavOpen: boolean) => set({ libraryNavOpen }),
     }),
     {
@@ -212,6 +216,7 @@ export const useAppStore = create<AppStore>()(
         selectedCourseIds: state.selectedCourseIds,
         isLeftHanded: state.isLeftHanded,
         autoPronounce: state.autoPronounce,
+        autoMode: state.autoMode,
       }),
       version: 1,
       onRehydrateStorage: (state) => () => state.setHasHydrated(true),
