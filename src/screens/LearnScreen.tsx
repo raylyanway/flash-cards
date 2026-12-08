@@ -281,7 +281,7 @@ function LearningSessionScreen() {
 
       <Card
         elevation={0}
-        sx={{
+        sx={(theme) => ({
           borderRadius: 2,
           border: 1,
           borderColor: "divider",
@@ -303,7 +303,10 @@ function LearningSessionScreen() {
               ? "auto minmax(0, 2fr) minmax(0, 1fr)"
               : "auto minmax(0, 1fr) 0px",
           gap: { xs: 1.5, sm: 2 },
-        }}
+          ...theme.applyStyles("light", {
+            backgroundColor: `color-mix(in srgb, ${(theme.vars || theme).palette.background.paper} 92%, ${(theme.vars || theme).palette.primary.main})`,
+          }),
+        })}
       >
         <Stack
           direction="row"
