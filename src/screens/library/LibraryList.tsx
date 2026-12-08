@@ -150,6 +150,7 @@ function formatExtraDetails(row: LibraryRow) {
 
 export function LibraryList() {
   const progress = useAppStore((state) => state.progress);
+  const reviewIntervals = useAppStore((state) => state.reviewIntervals);
   const contentOptions = useAppStore((state) => state.contentOptions);
   const currentGroup = useAppStore((state) => state.currentGroup);
   const loadGroupData = useAppStore((state) => state.loadGroupData);
@@ -2055,8 +2056,8 @@ export function LibraryList() {
                     </Stack>
                     <StatusBadge
                       color={getStageBadgeColor(row.progress.stage)}
-                      label={getStageName(row.progress.stage)}
-                      ariaLabel={`Progress: ${getStageName(row.progress.stage)}`}
+                      label={getStageName(row.progress.stage, reviewIntervals)}
+                      ariaLabel={`Progress: ${getStageName(row.progress.stage, reviewIntervals)}`}
                     />
                   </ListItemButton>
                   <IconButton

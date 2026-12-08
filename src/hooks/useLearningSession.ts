@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { useAppStore } from "../store/useAppStore";
 import {
+  getCardSides,
   getNextSessionCard,
   getSessionCardProgress,
   gradeProgress,
@@ -12,6 +19,7 @@ type UseLearningSessionParams = {
 };
 
 const ANSWER_DISPLAY_DELAY = 1_600;
+const AUTO_STEP_DELAY = 3_000;
 
 export function useLearningSession({
   nextDueTimestamp,
@@ -21,12 +29,14 @@ export function useLearningSession({
   const now = useAppStore((state) => state.now);
   const currentGroup = useAppStore((state) => state.currentGroup);
   const progress = useAppStore((state) => state.progress);
+  const autoMode = useAppStore((state) => state.autoMode);
   const setCurrentCard = useAppStore((state) => state.setCurrentCard);
   const setProgress = useAppStore((state) => state.setProgress);
   const [answerRevealed, setAnswerRevealed] = useState(false);
   const [resultClass, setResultClass] = useState<"" | "correct" | "wrong">("");
   const [isSpeaking, setIsSpeaking] = useState(false);
   const transitionTimerRef = useRef<number | null>(null);
+  const autoTimerRef = useRef<number | null>(null);
   const progressRef = useRef(progress);
   const cardsRef = useRef(cards);
   const sessionActiveRef = useRef(false);
@@ -61,7 +71,9 @@ export function useLearningSession({
     gradingRef.current = false;
     setCurrentCard(nextCard);
     if (nextCard && useAppStore.getState().autoPronounce) {
-      startSpeaking(nextCard.text);
+      startSpeaking(
+        getCardSides(nextCard, useAppStore.getState().reverseCards).prompt,
+      );
     }
   }, [currentGroup, setCurrentCard, startSpeaking, stopSpeaking]);
 
@@ -93,6 +105,10 @@ export function useLearningSession({
       window.clearTimeout(transitionTimerRef.current);
       transitionTimerRef.current = null;
     }
+    if (autoTimerRef.current !== null) {
+      window.clearTimeout(autoTimerRef.current);
+      autoTimerRef.current = null;
+    }
     stopSpeaking();
   };
 
@@ -102,12 +118,19 @@ export function useLearningSession({
       stopSpeaking();
       return;
     }
-    startSpeaking(currentCard.text);
+    startSpeaking(
+      getCardSides(currentCard, useAppStore.getState().reverseCards).prompt,
+    );
   };
 
   const revealAnswer = () => {
     stopSpeaking();
     setAnswerRevealed(true);
+    if (currentCard && useAppStore.getState().autoPronounceAnswer) {
+      startSpeaking(
+        getCardSides(currentCard, useAppStore.getState().reverseCards).answer,
+      );
+    }
   };
 
   const gradeAnswer = async (correct: boolean) => {
@@ -122,7 +145,12 @@ export function useLearningSession({
     gradingRef.current = true;
     const nextProgress = {
       ...progressRef.current[group],
-      [currentCard.text]: gradeProgress(currentProgress, correct, Date.now()),
+      [currentCard.text]: gradeProgress(
+        currentProgress,
+        correct,
+        Date.now(),
+        useAppStore.getState().reviewIntervals,
+      ),
     };
     progressRef.current = { ...progressRef.current, [group]: nextProgress };
     setResultClass(correct ? "correct" : "wrong");
@@ -134,6 +162,23 @@ export function useLearningSession({
       );
     }
   };
+
+  const runAutoStep = useEffectEvent(() => {
+    if (!sessionActiveRef.current) return;
+    if (answerRevealed) void gradeAnswer(true);
+    else revealAnswer();
+  });
+
+  useEffect(() => {
+    if (!autoMode || !currentCard || resultClass || isSpeaking) return;
+    autoTimerRef.current = window.setTimeout(runAutoStep, AUTO_STEP_DELAY);
+    return () => {
+      if (autoTimerRef.current !== null) {
+        window.clearTimeout(autoTimerRef.current);
+        autoTimerRef.current = null;
+      }
+    };
+  }, [autoMode, currentCard, answerRevealed, resultClass, isSpeaking]);
 
   return {
     answerRevealed,

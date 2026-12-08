@@ -5,17 +5,29 @@ if ("speechSynthesis" in window) {
   };
 }
 
-function getEnglishVoice() {
+function getVoice(language: string) {
   const voices = speechSynthesis.getVoices();
+  const languageCode = language.split("-")[0].toLowerCase();
   return (
-    // voices.find((voice) => voice.lang === "ro-RO") ||
-    voices.find((voice) => voice.lang === "en-US") ||
-    voices.find((voice) => voice.lang.startsWith("en")) ||
+    voices.find(
+      (voice) => voice.lang.toLowerCase() === language.toLowerCase(),
+    ) ||
+    voices.find((voice) => {
+      const voiceLanguage = voice.lang.toLowerCase();
+      return (
+        voiceLanguage === languageCode ||
+        voiceLanguage.startsWith(`${languageCode}-`)
+      );
+    }) ||
     null
   );
 }
 
-export function speakWord(text: string, onEnd?: () => void) {
+export function speakWord(
+  text: string,
+  onEnd?: () => void,
+  language = /[\u0400-\u04ff]/u.test(text) ? "ru-RU" : "en-US",
+) {
   if (!text || !("speechSynthesis" in window)) {
     onEnd?.();
     return;
@@ -23,7 +35,7 @@ export function speakWord(text: string, onEnd?: () => void) {
 
   speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  const voice = getEnglishVoice();
+  const voice = getVoice(language);
   let completed = false;
   const finish = () => {
     if (completed) return;
@@ -32,8 +44,7 @@ export function speakWord(text: string, onEnd?: () => void) {
   };
 
   if (voice) utterance.voice = voice;
-  // utterance.lang = "ro-RO";
-  utterance.lang = "en-US";
+  utterance.lang = language;
   utterance.rate = 0.9;
   utterance.pitch = 1;
   utterance.onend = finish;

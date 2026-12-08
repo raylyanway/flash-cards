@@ -34,7 +34,7 @@ import { useAppStore } from "../store/useAppStore";
 import {
   countSessionStages,
   formatReviewWait,
-  getAnswerText,
+  getCardSides,
   getSessionCardProgress,
   getSessionNextDueTimestamp,
   getStageName,
@@ -129,10 +129,12 @@ function LearningSessionScreen() {
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const cards = useAppStore((state) => state.cards);
   const currentCard = useAppStore((state) => state.currentCard);
+  const reverseCards = useAppStore((state) => state.reverseCards);
   const currentGroup = useAppStore((state) => state.currentGroup);
   const isLeftHanded = useAppStore((state) => state.isLeftHanded);
   const now = useAppStore((state) => state.now);
   const progress = useAppStore((state) => state.progress);
+  const reviewIntervals = useAppStore((state) => state.reviewIntervals);
   const stageCounts = useMemo(
     () => countSessionStages(cards, progress, currentGroup),
     [cards, progress, currentGroup],
@@ -142,6 +144,10 @@ function LearningSessionScreen() {
     [cards, progress, currentGroup],
   );
   const learning = useLearningSession({ nextDueTimestamp });
+  const cardSides = currentCard
+    ? getCardSides(currentCard, reverseCards)
+    : null;
+  const answerText = cardSides?.answer ?? null;
 
   const waitingMessage =
     cards.length === 0
@@ -171,17 +177,24 @@ function LearningSessionScreen() {
     null,
   );
   const promptScroll = useScrollFades(
-    currentCard ? JSON.stringify([currentCard.group, currentCard.text]) : null,
+    currentCard
+      ? JSON.stringify([currentCard.group, currentCard.text, reverseCards])
+      : null,
   );
   const answerScroll = useScrollFades(revealedAnswerText);
   useEffect(() => {
+    if (learning.answerRevealed && answerText !== null) {
+      setRevealedAnswerText(answerText);
+    }
+  }, [learning.answerRevealed, answerText]);
+  useEffect(() => {
     if (feedbackLabel) setLastFeedbackLabel(feedbackLabel);
   }, [feedbackLabel]);
-  const progressStages = LEARNING_STAGES.map((stage, index) => {
+  const progressStages = LEARNING_STAGES.map((_, index) => {
     const color = getStageBadgeColor(index);
     return {
-      key: stage.label,
-      label: stage.label,
+      key: index,
+      label: getStageName(index, reviewIntervals),
       count: stageCounts[index],
       color: color === "default" ? "grey.600" : `${color}.main`,
     };
@@ -268,7 +281,7 @@ function LearningSessionScreen() {
 
       <Card
         elevation={0}
-        sx={{
+        sx={(theme) => ({
           borderRadius: 2,
           border: 1,
           borderColor: "divider",
@@ -290,7 +303,10 @@ function LearningSessionScreen() {
               ? "auto minmax(0, 2fr) minmax(0, 1fr)"
               : "auto minmax(0, 1fr) 0px",
           gap: { xs: 1.5, sm: 2 },
-        }}
+          ...theme.applyStyles("light", {
+            backgroundColor: `color-mix(in srgb, ${(theme.vars || theme).palette.background.paper} 92%, ${(theme.vars || theme).palette.primary.main})`,
+          }),
+        })}
       >
         <Stack
           direction="row"
@@ -317,7 +333,7 @@ function LearningSessionScreen() {
             >
               <StatusBadge
                 color={getStageBadgeColor(currentStage)}
-                label={getStageName(currentStage)}
+                label={getStageName(currentStage, reviewIntervals)}
               />
             </Box>
           )}
@@ -414,7 +430,7 @@ function LearningSessionScreen() {
                 flexShrink: 0,
               }}
             >
-              {currentCard?.text ||
+              {cardSides?.prompt ||
                 (cards.length === 0 ? "No cards yet" : "🎉 Great job!")}
             </Typography>
             {!currentCard && (
@@ -489,7 +505,7 @@ function LearningSessionScreen() {
                   aria-label="Show answer"
                   color="primary"
                   onClick={() => {
-                    setRevealedAnswerText(getAnswerText(currentCard));
+                    setRevealedAnswerText(answerText ?? "");
                     learning.revealAnswer();
                   }}
                   sx={{
