@@ -34,7 +34,7 @@ import { useAppStore } from "../store/useAppStore";
 import {
   countSessionStages,
   formatReviewWait,
-  getAnswerText,
+  getCardSides,
   getSessionCardProgress,
   getSessionNextDueTimestamp,
   getStageName,
@@ -129,6 +129,7 @@ function LearningSessionScreen() {
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const cards = useAppStore((state) => state.cards);
   const currentCard = useAppStore((state) => state.currentCard);
+  const reverseCards = useAppStore((state) => state.reverseCards);
   const currentGroup = useAppStore((state) => state.currentGroup);
   const isLeftHanded = useAppStore((state) => state.isLeftHanded);
   const now = useAppStore((state) => state.now);
@@ -142,6 +143,10 @@ function LearningSessionScreen() {
     [cards, progress, currentGroup],
   );
   const learning = useLearningSession({ nextDueTimestamp });
+  const cardSides = currentCard
+    ? getCardSides(currentCard, reverseCards)
+    : null;
+  const answerText = cardSides?.answer ?? null;
 
   const waitingMessage =
     cards.length === 0
@@ -171,14 +176,16 @@ function LearningSessionScreen() {
     null,
   );
   const promptScroll = useScrollFades(
-    currentCard ? JSON.stringify([currentCard.group, currentCard.text]) : null,
+    currentCard
+      ? JSON.stringify([currentCard.group, currentCard.text, reverseCards])
+      : null,
   );
   const answerScroll = useScrollFades(revealedAnswerText);
   useEffect(() => {
-    if (learning.answerRevealed && currentCard) {
-      setRevealedAnswerText(getAnswerText(currentCard));
+    if (learning.answerRevealed && answerText !== null) {
+      setRevealedAnswerText(answerText);
     }
-  }, [learning.answerRevealed, currentCard]);
+  }, [learning.answerRevealed, answerText]);
   useEffect(() => {
     if (feedbackLabel) setLastFeedbackLabel(feedbackLabel);
   }, [feedbackLabel]);
@@ -419,7 +426,7 @@ function LearningSessionScreen() {
                 flexShrink: 0,
               }}
             >
-              {currentCard?.text ||
+              {cardSides?.prompt ||
                 (cards.length === 0 ? "No cards yet" : "🎉 Great job!")}
             </Typography>
             {!currentCard && (
@@ -494,7 +501,7 @@ function LearningSessionScreen() {
                   aria-label="Show answer"
                   color="primary"
                   onClick={() => {
-                    setRevealedAnswerText(getAnswerText(currentCard));
+                    setRevealedAnswerText(answerText ?? "");
                     learning.revealAnswer();
                   }}
                   sx={{

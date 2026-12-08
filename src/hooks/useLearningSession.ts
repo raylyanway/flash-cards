@@ -7,7 +7,7 @@ import {
 } from "react";
 import { useAppStore } from "../store/useAppStore";
 import {
-  getAnswerText,
+  getCardSides,
   getNextSessionCard,
   getSessionCardProgress,
   gradeProgress,
@@ -49,7 +49,7 @@ export function useLearningSession({
     setIsSpeaking(false);
   }, []);
 
-  const startSpeaking = useCallback((text: string, language?: string) => {
+  const startSpeaking = useCallback((text: string) => {
     const speechId = ++speechIdRef.current;
     setIsSpeaking(true);
     speakWord(
@@ -57,7 +57,7 @@ export function useLearningSession({
       () => {
         if (speechId === speechIdRef.current) setIsSpeaking(false);
       },
-      language,
+      /[\u0400-\u04ff]/u.test(text) ? "ru-RU" : "en-US",
     );
   }, []);
 
@@ -75,7 +75,9 @@ export function useLearningSession({
     gradingRef.current = false;
     setCurrentCard(nextCard);
     if (nextCard && useAppStore.getState().autoPronounce) {
-      startSpeaking(nextCard.text);
+      startSpeaking(
+        getCardSides(nextCard, useAppStore.getState().reverseCards).prompt,
+      );
     }
   }, [currentGroup, setCurrentCard, startSpeaking, stopSpeaking]);
 
@@ -120,17 +122,17 @@ export function useLearningSession({
       stopSpeaking();
       return;
     }
-    startSpeaking(currentCard.text);
+    startSpeaking(
+      getCardSides(currentCard, useAppStore.getState().reverseCards).prompt,
+    );
   };
 
   const revealAnswer = () => {
     stopSpeaking();
     setAnswerRevealed(true);
     if (currentCard && useAppStore.getState().autoPronounceAnswer) {
-      const answer = getAnswerText(currentCard);
       startSpeaking(
-        answer,
-        /[\u0400-\u04ff]/u.test(answer) ? "ru-RU" : "en-US",
+        getCardSides(currentCard, useAppStore.getState().reverseCards).answer,
       );
     }
   };

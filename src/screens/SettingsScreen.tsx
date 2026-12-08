@@ -84,6 +84,8 @@ export function SettingsScreen() {
   );
   const autoMode = useAppStore((state) => state.autoMode);
   const setAutoMode = useAppStore((state) => state.setAutoMode);
+  const reverseCards = useAppStore((state) => state.reverseCards);
+  const setReverseCards = useAppStore((state) => state.setReverseCards);
   const [databaseAlert, setDatabaseAlert] = useState<{
     severity: "success" | "error";
     message: string;
@@ -188,6 +190,17 @@ export function SettingsScreen() {
                 />
               }
               label="Left-handed mode"
+            />
+            <FormControlLabel
+              labelPlacement="start"
+              sx={{ m: 0, py: 1, justifyContent: "space-between", gap: 2 }}
+              control={
+                <Switch
+                  checked={reverseCards}
+                  onChange={(event) => setReverseCards(event.target.checked)}
+                />
+              }
+              label="Show answers first"
             />
             <FormControlLabel
               labelPlacement="start"

@@ -101,6 +101,13 @@ export function getAnswerText(card: Card) {
     : card.answers || card.text;
 }
 
+export function getCardSides(card: Card, reverse: boolean) {
+  const answer = getAnswerText(card);
+  return reverse
+    ? { prompt: answer, answer: card.text }
+    : { prompt: card.text, answer };
+}
+
 export function countStages(progress: GroupProgress) {
   return Object.values(progress).reduce((counts, item) => {
     if (item.stage >= 0 && item.stage <= MASTERED_STAGE) {

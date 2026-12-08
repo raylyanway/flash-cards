@@ -49,6 +49,7 @@ export type AppState = {
   autoPronounce: boolean;
   autoPronounceAnswer: boolean;
   autoMode: boolean;
+  reverseCards: boolean;
   libraryNavOpen: boolean;
 };
 
@@ -70,6 +71,7 @@ export type AppActions = {
   setAutoPronounce: (autoPronounce: boolean) => void;
   setAutoPronounceAnswer: (autoPronounceAnswer: boolean) => void;
   setAutoMode: (autoMode: boolean) => void;
+  setReverseCards: (reverseCards: boolean) => void;
   setLibraryNavOpen: (open: boolean) => void;
   setHasHydrated: (hydrated: boolean) => void;
 };
@@ -92,6 +94,7 @@ const DEFAULT_STATE: AppState = {
   autoPronounce: false,
   autoPronounceAnswer: false,
   autoMode: false,
+  reverseCards: false,
   libraryNavOpen: false,
 };
 
@@ -210,6 +213,7 @@ export const useAppStore = create<AppStore>()(
       setAutoPronounceAnswer: (autoPronounceAnswer) =>
         set({ autoPronounceAnswer }),
       setAutoMode: (autoMode) => set({ autoMode }),
+      setReverseCards: (reverseCards) => set({ reverseCards }),
       setLibraryNavOpen: (libraryNavOpen: boolean) => set({ libraryNavOpen }),
     }),
     {
@@ -223,6 +227,7 @@ export const useAppStore = create<AppStore>()(
         autoPronounce: state.autoPronounce,
         autoPronounceAnswer: state.autoPronounceAnswer,
         autoMode: state.autoMode,
+        reverseCards: state.reverseCards,
       }),
       version: 1,
       onRehydrateStorage: (state) => () => state.setHasHydrated(true),
