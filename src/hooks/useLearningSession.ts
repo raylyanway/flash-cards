@@ -20,6 +20,7 @@ type UseLearningSessionParams = {
 
 const ANSWER_DISPLAY_DELAY = 1_600;
 const AUTO_STEP_DELAY = 3_000;
+const AUTO_PRONOUNCE_DELAY = 350;
 
 export function useLearningSession({
   nextDueTimestamp,
@@ -37,6 +38,7 @@ export function useLearningSession({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const transitionTimerRef = useRef<number | null>(null);
   const autoTimerRef = useRef<number | null>(null);
+  const pronunciationTimerRef = useRef<number | null>(null);
   const progressRef = useRef(progress);
   const cardsRef = useRef(cards);
   const sessionActiveRef = useRef(false);
@@ -45,6 +47,10 @@ export function useLearningSession({
 
   const stopSpeaking = useCallback(() => {
     speechIdRef.current += 1;
+    if (pronunciationTimerRef.current !== null) {
+      window.clearTimeout(pronunciationTimerRef.current);
+      pronunciationTimerRef.current = null;
+    }
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     setIsSpeaking(false);
   }, []);
@@ -71,9 +77,15 @@ export function useLearningSession({
     gradingRef.current = false;
     setCurrentCard(nextCard);
     if (nextCard && useAppStore.getState().autoPronounce) {
-      startSpeaking(
-        getCardSides(nextCard, useAppStore.getState().reverseCards).prompt,
-      );
+      setIsSpeaking(true);
+      pronunciationTimerRef.current = window.setTimeout(() => {
+        pronunciationTimerRef.current = null;
+        if (sessionActiveRef.current) {
+          startSpeaking(
+            getCardSides(nextCard, useAppStore.getState().reverseCards).prompt,
+          );
+        }
+      }, AUTO_PRONOUNCE_DELAY);
     }
   }, [currentGroup, setCurrentCard, startSpeaking, stopSpeaking]);
 

@@ -33,7 +33,9 @@ export function speakWord(
     return;
   }
 
-  speechSynthesis.cancel();
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+  }
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = getVoice(language);
   let completed = false;
