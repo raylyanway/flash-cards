@@ -52,13 +52,9 @@ export function useLearningSession({
   const startSpeaking = useCallback((text: string) => {
     const speechId = ++speechIdRef.current;
     setIsSpeaking(true);
-    speakWord(
-      text,
-      () => {
-        if (speechId === speechIdRef.current) setIsSpeaking(false);
-      },
-      /[\u0400-\u04ff]/u.test(text) ? "ru-RU" : "en-US",
-    );
+    speakWord(text, () => {
+      if (speechId === speechIdRef.current) setIsSpeaking(false);
+    });
   }, []);
 
   const selectNextCard = useCallback(() => {

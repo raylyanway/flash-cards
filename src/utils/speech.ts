@@ -26,7 +26,7 @@ function getVoice(language: string) {
 export function speakWord(
   text: string,
   onEnd?: () => void,
-  language = "en-US",
+  language = /[\u0400-\u04ff]/u.test(text) ? "ru-RU" : "en-US",
 ) {
   if (!text || !("speechSynthesis" in window)) {
     onEnd?.();
