@@ -391,18 +391,26 @@ test("courses preserve and organize library data", async (context) => {
         const originalWindow = globalThis.window;
         const originalDocument = globalThis.document;
         const originalSpeech = globalThis.speechSynthesis;
+        const originalUtterance = globalThis.SpeechSynthesisUtterance;
         const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
         const window = new Window();
         globalThis.window = window;
         globalThis.document = window.document;
         globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        const spoken = [];
+        const voices = [{ lang: "en-US" }, { lang: "ru-RU" }];
         const speech = {
-          getVoices: () => [],
+          getVoices: () => voices,
           cancel: () => {},
-          speak: () => {},
+          speak: (utterance) => spoken.push(utterance),
         };
         window.speechSynthesis = speech;
         globalThis.speechSynthesis = speech;
+        globalThis.SpeechSynthesisUtterance = class {
+          constructor(text) {
+            this.text = text;
+          }
+        };
         const setTimeout = window.setTimeout.bind(window);
         const clearTimeout = window.clearTimeout.bind(window);
         const timers = new Map();
@@ -436,11 +444,16 @@ test("courses preserve and organize library data", async (context) => {
           useAppStore.setState({
             autoMode: false,
             autoPronounce: false,
+            autoPronounceAnswer: true,
             currentGroup: "first",
             currentCard: null,
             cards: [
-              { group: "first", text: "same" },
-              { group: "second", text: "same" },
+              {
+                group: "first",
+                text: "same",
+                answers: ["привет", "здравствуйте"],
+              },
+              { group: "second", text: "same", answers: "hello" },
             ],
             progress: {
               first: { same: { stage: 0, review: 0 } },
@@ -497,6 +510,15 @@ test("courses preserve and organize library data", async (context) => {
           }
           await runTimer(3000);
           assert.equal(session.answerRevealed, true);
+          assert.equal(spoken[0].text, "привет, здравствуйте");
+          assert.equal(spoken[0].lang, "ru-RU");
+          assert.equal(spoken[0].voice, voices[1]);
+          assert.equal(session.isSpeaking, true);
+          assert.equal(timers.size, 0);
+          await act(async () => {
+            spoken[0].onend();
+          });
+          assert.equal(session.isSpeaking, false);
           await runTimer(3000);
           assert.equal(useAppStore.getState().progress.first.same.stage, 1);
           assert.equal(useAppStore.getState().progress.second.same.stage, 0);
@@ -508,6 +530,15 @@ test("courses preserve and organize library data", async (context) => {
             useAppStore.getState().setAutoMode(false);
           });
           assert.equal(timers.size, 0);
+          await act(async () => {
+            session.revealAnswer();
+          });
+          assert.equal(spoken[1].text, "hello");
+          assert.equal(spoken[1].lang, "en-US");
+          assert.equal(spoken[1].voice, voices[0]);
+          await act(async () => {
+            spoken[1].onend();
+          });
           await act(async () => {
             useAppStore.getState().setAutoMode(true);
           });
@@ -530,6 +561,7 @@ test("courses preserve and organize library data", async (context) => {
           globalThis.window = originalWindow;
           globalThis.document = originalDocument;
           globalThis.speechSynthesis = originalSpeech;
+          globalThis.SpeechSynthesisUtterance = originalUtterance;
           globalThis.IS_REACT_ACT_ENVIRONMENT = originalActEnvironment;
           window.close();
         }

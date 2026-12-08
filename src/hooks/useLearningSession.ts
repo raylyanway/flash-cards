@@ -7,6 +7,7 @@ import {
 } from "react";
 import { useAppStore } from "../store/useAppStore";
 import {
+  getAnswerText,
   getNextSessionCard,
   getSessionCardProgress,
   gradeProgress,
@@ -48,12 +49,16 @@ export function useLearningSession({
     setIsSpeaking(false);
   }, []);
 
-  const startSpeaking = useCallback((text: string) => {
+  const startSpeaking = useCallback((text: string, language?: string) => {
     const speechId = ++speechIdRef.current;
     setIsSpeaking(true);
-    speakWord(text, () => {
-      if (speechId === speechIdRef.current) setIsSpeaking(false);
-    });
+    speakWord(
+      text,
+      () => {
+        if (speechId === speechIdRef.current) setIsSpeaking(false);
+      },
+      language,
+    );
   }, []);
 
   const selectNextCard = useCallback(() => {
@@ -121,6 +126,13 @@ export function useLearningSession({
   const revealAnswer = () => {
     stopSpeaking();
     setAnswerRevealed(true);
+    if (currentCard && useAppStore.getState().autoPronounceAnswer) {
+      const answer = getAnswerText(currentCard);
+      startSpeaking(
+        answer,
+        /[\u0400-\u04ff]/u.test(answer) ? "ru-RU" : "en-US",
+      );
+    }
   };
 
   const gradeAnswer = async (correct: boolean) => {

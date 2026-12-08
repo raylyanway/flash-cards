@@ -78,6 +78,10 @@ export function SettingsScreen() {
   const setIsLeftHanded = useAppStore((state) => state.setIsLeftHanded);
   const autoPronounce = useAppStore((state) => state.autoPronounce);
   const setAutoPronounce = useAppStore((state) => state.setAutoPronounce);
+  const autoPronounceAnswer = useAppStore((state) => state.autoPronounceAnswer);
+  const setAutoPronounceAnswer = useAppStore(
+    (state) => state.setAutoPronounceAnswer,
+  );
   const autoMode = useAppStore((state) => state.autoMode);
   const setAutoMode = useAppStore((state) => state.setAutoMode);
   const [databaseAlert, setDatabaseAlert] = useState<{
@@ -195,6 +199,19 @@ export function SettingsScreen() {
                 />
               }
               label="Automatically pronounce new cards"
+            />
+            <FormControlLabel
+              labelPlacement="start"
+              sx={{ m: 0, py: 1, justifyContent: "space-between", gap: 2 }}
+              control={
+                <Switch
+                  checked={autoPronounceAnswer}
+                  onChange={(event) =>
+                    setAutoPronounceAnswer(event.target.checked)
+                  }
+                />
+              }
+              label="Automatically pronounce answers"
             />
             <FormControlLabel
               labelPlacement="start"
