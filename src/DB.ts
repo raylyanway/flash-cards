@@ -42,14 +42,43 @@ function toContentRecord(record: LibraryRecord): ContentRecord {
   ) as ContentRecord;
 }
 
-export function getContentRows() {
-  return db.library.toArray().then((records) => records.map(toContentRecord));
+function sortLibraryRecords(
+  records: LibraryRecord[],
+  metadata: ContentMetadata[],
+) {
+  const positions = new Map(
+    metadata.map(({ group, cardOrder }) => [
+      group,
+      new Map((cardOrder ?? []).map((text, index) => [text, index])),
+    ]),
+  );
+  return records.sort((first, second) => {
+    if (first.group !== second.group)
+      return first.group < second.group ? -1 : 1;
+    const order = positions.get(first.group);
+    return (
+      (order?.get(first.text) ?? Number.MAX_SAFE_INTEGER) -
+      (order?.get(second.text) ?? Number.MAX_SAFE_INTEGER)
+    );
+  });
+}
+
+async function getOrderedLibraryRecords() {
+  const [records, metadata] = await Promise.all([
+    db.library.toArray(),
+    db.contentMetadata.toArray(),
+  ]);
+  return sortLibraryRecords(records, metadata);
+}
+
+export async function getContentRows() {
+  return (await getOrderedLibraryRecords()).map(toContentRecord);
 }
 
 export async function getLibraryRows(
   fallbackProgress: ProgressMap = {},
 ): Promise<LibraryRow[]> {
-  const libraryRecords = await db.library.toArray();
+  const libraryRecords = await getOrderedLibraryRecords();
   return libraryRecords.map((record) => {
     const content = toContentRecord(record);
     const progress =
@@ -110,10 +139,9 @@ export async function addLibraryCard(
   assertNoBuiltInGroups([group], "added to");
   const card = normalizeCardInput(newText, answers);
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
-    if (
-      !(await db.library.where("group").equals(group).count()) &&
-      !(await db.contentMetadata.get(group))
-    ) {
+    const metadata = await db.contentMetadata.get(group);
+    const records = await db.library.where("group").equals(group).toArray();
+    if (records.length === 0 && !metadata) {
       throw new Error("Group not found.");
     }
     if (await db.library.get([group, card.text])) {
@@ -123,6 +151,12 @@ export async function addLibraryCard(
       ...card,
       group,
       learningProgress: { stage: 0, review: 0 },
+    });
+    const existing = sortLibraryRecords(records, metadata ? [metadata] : []);
+    await db.contentMetadata.put({
+      ...metadata,
+      group,
+      cardOrder: [...existing.map((record) => record.text), card.text],
     });
   });
 }
@@ -136,7 +170,7 @@ export async function editLibraryCard(
   assertNoBuiltInGroups([group], "edited");
   const card = normalizeCardInput(newText, answers);
 
-  await db.transaction("rw", db.library, async () => {
+  await db.transaction("rw", db.library, db.contentMetadata, async () => {
     const record = await db.library.get([group, originalText]);
     if (!record) throw new Error("Card not found.");
     if (
@@ -152,11 +186,17 @@ export async function editLibraryCard(
     if (card.text === originalText) {
       await db.library.put(updated);
     } else {
+      const metadata = await db.contentMetadata.get(group);
+      const records = await db.library.where("group").equals(group).toArray();
+      const order = sortLibraryRecords(records, metadata ? [metadata] : []).map(
+        (item) => (item.text === originalText ? card.text : item.text),
+      );
       await db.library.add(updated);
       await db.library
         .where("[group+text]")
         .equals([group, originalText])
         .delete();
+      await db.contentMetadata.put({ ...metadata, group, cardOrder: order });
     }
   });
 }
@@ -204,6 +244,7 @@ export async function importLibraryRows(
           if (!exists) newGroups.add(group);
         }
       }
+      const importedOrder = new Map<string, Set<string>>();
       for (const row of rows) {
         if (!progressByGroup[row.group]) {
           const storedRows = await db.library
@@ -213,11 +254,18 @@ export async function importLibraryRows(
           progressByGroup[row.group] = Object.fromEntries(
             storedRows.map((record) => [record.text, record.learningProgress]),
           );
+          const metadata = await db.contentMetadata.get(row.group);
           recordsByGroup.set(
             row.group,
-            new Map(storedRows.map((record) => [record.text, record])),
+            new Map(
+              sortLibraryRecords(storedRows, metadata ? [metadata] : []).map(
+                (record) => [record.text, record],
+              ),
+            ),
           );
+          importedOrder.set(row.group, new Set());
         }
+        importedOrder.get(row.group)!.add(row.card.text);
 
         const existing = progressByGroup[row.group][row.card.text] ?? {
           stage: 0,
@@ -239,6 +287,17 @@ export async function importLibraryRows(
       }
 
       await db.library.bulkPut([...pendingRecords.values()]);
+      for (const [group, imported] of importedOrder) {
+        const metadata = await db.contentMetadata.get(group);
+        const existing = [...recordsByGroup.get(group)!.keys()].filter(
+          (text) => !imported.has(text),
+        );
+        await db.contentMetadata.put({
+          ...metadata,
+          group,
+          cardOrder: [...imported, ...existing],
+        });
+      }
       if (courseId && courseId !== UNASSIGNED_COURSE_ID) {
         await db.courseGroups.bulkPut(
           [...newGroups].map((group) => ({ group, courseId })),
@@ -254,6 +313,7 @@ export const DEFAULT_CONTENT: ContentOption[] = [
   { key: "body-parts", label: "Body Parts" },
   { key: "food", label: "Food" },
   { key: "sentences", label: "Sentences" },
+  { key: "civics_2025_questions", label: "Civics" },
 ];
 
 export const DEFAULT_COURSES = [
@@ -261,6 +321,11 @@ export const DEFAULT_COURSES = [
     id: "everyday-english",
     name: "Everyday English",
     groups: ["body-parts", "food", "sentences"],
+  },
+  {
+    id: "civics",
+    name: "Civics",
+    groups: ["civics_2025_questions"],
   },
 ] as const;
 
@@ -433,7 +498,10 @@ async function resolveContentUrl(group: string) {
     tried.push(url);
     try {
       const response = await fetch(url, { cache: "reload" });
-      if (response.ok) return { response, url };
+      const contentType = response.headers.get("content-type")?.toLowerCase();
+      if (response.ok && !contentType?.includes("text/html")) {
+        return { response, url };
+      }
     } catch {
       // Try the next supported file format.
     }
@@ -462,25 +530,43 @@ async function fetchAndSeed(currentGroup: string) {
   const text = url.endsWith(".gz")
     ? await decompressOrDecodeBuffer(await response.arrayBuffer())
     : await response.text();
-  const data = parseCsv(text);
+  const data = parseCsv(text, { requiredHeaders: ["text"] });
+  const cardOrder = data.map((item) => {
+    if (typeof item.text !== "string") {
+      throw new Error(
+        "Invalid content CSV: the 'text' column must contain strings.",
+      );
+    }
+    return item.text;
+  });
 
-  await db.library.bulkPut(
-    data.map((item) => ({
-      ...item,
+  await db.transaction("rw", db.library, db.contentMetadata, async () => {
+    await db.library.bulkPut(
+      data.map((item) => ({
+        ...item,
+        group: currentGroup,
+        learningProgress: { stage: 0, review: 0 },
+      })),
+    );
+    const metadata = await db.contentMetadata.get(currentGroup);
+    await db.contentMetadata.put({
+      ...metadata,
       group: currentGroup,
-      learningProgress: { stage: 0, review: 0 },
-    })),
-  );
+      cardOrder,
+    });
+  });
 }
 
 export async function getAllCardsForGroup(
   currentGroup: string,
 ): Promise<Card[]> {
-  const records = await db.library
-    .where("group")
-    .equals(currentGroup)
-    .toArray();
-  return records.map(toContentRecord);
+  const [records, metadata] = await Promise.all([
+    db.library.where("group").equals(currentGroup).toArray(),
+    db.contentMetadata.get(currentGroup),
+  ]);
+  return sortLibraryRecords(records, metadata ? [metadata] : []).map(
+    toContentRecord,
+  );
 }
 
 export function getDisplayNameForGroup(group: string) {
@@ -503,7 +589,8 @@ export async function setContentMetadata(metadata: {
   displayName: string;
   importedAt: number;
 }) {
-  await db.contentMetadata.put(metadata);
+  const previous = await db.contentMetadata.get(metadata.group);
+  await db.contentMetadata.put({ ...previous, ...metadata });
 }
 
 async function deleteContentMetadata(group: string) {
@@ -542,11 +629,28 @@ export async function deleteLibraryRows(
         .anyOf(rows.map(({ group, text }) => [group, text]))
         .delete();
       for (const group of new Set(rows.map((row) => row.group))) {
+        const metadata = await db.contentMetadata.get(group);
+        const remaining = await db.library
+          .where("group")
+          .equals(group)
+          .toArray();
         if (
-          !(await db.contentMetadata.get(group)) &&
-          !(await db.library.where("group").equals(group).count())
+          remaining.length === 0 &&
+          !metadata?.displayName &&
+          !metadata?.importedAt
         ) {
+          await db.contentMetadata.delete(group);
           await db.courseGroups.delete(group);
+        } else if (metadata?.cardOrder) {
+          const remainingTexts = new Set(
+            remaining.map((record) => record.text),
+          );
+          await db.contentMetadata.put({
+            ...metadata,
+            cardOrder: metadata.cardOrder.filter((text) =>
+              remainingTexts.has(text),
+            ),
+          });
         }
       }
     },
@@ -643,7 +747,7 @@ export async function createLibraryGroup(
 
 export async function importContent(group: string, cards: Card[]) {
   assertNoBuiltInGroups([group], "imported or replaced");
-  await db.transaction("rw", db.library, async () => {
+  await db.transaction("rw", db.library, db.contentMetadata, async () => {
     const existingRows = await db.library
       .where("group")
       .equals(group)
@@ -662,6 +766,12 @@ export async function importContent(group: string, cards: Card[]) {
         },
       })),
     );
+    const metadata = await db.contentMetadata.get(group);
+    await db.contentMetadata.put({
+      ...metadata,
+      group,
+      cardOrder: cards.map((card) => card.text),
+    });
   });
 }
 

@@ -57,6 +57,7 @@ export type ContentMetadata = {
   group: string;
   displayName?: string;
   importedAt?: number;
+  cardOrder?: string[];
 };
 
 export type SettingRecord = {

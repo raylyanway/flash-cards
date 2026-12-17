@@ -143,7 +143,7 @@ export function parseLibraryCsv(
 ): LibraryImportRow[] {
   const { data, errors, meta } = papaparse.parse<Record<string, string>>(
     csvText,
-    { header: true, skipEmptyLines: "greedy" },
+    { delimiter: ",", header: true, skipEmptyLines: "greedy" },
   );
   const headers = meta.fields || [];
   const isIgnoredGroup = (group: string | undefined) =>
@@ -294,7 +294,7 @@ export function parseCsv(
 ): ParsedRow[] {
   const { data, errors, meta } = papaparse.parse<Record<string, string>>(
     csvText,
-    { header: true, skipEmptyLines: "greedy" },
+    { delimiter: ",", header: true, skipEmptyLines: "greedy" },
   );
 
   if (errors.length > 0) {
