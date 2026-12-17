@@ -200,9 +200,6 @@ export function AppLoader() {
           <Typography variant="h5" sx={{ color: colors.text, fontWeight: 800 }}>
             Flash Cards
           </Typography>
-          <Typography variant="body2" sx={{ color: colors.muted }}>
-            Loading your study group...
-          </Typography>
         </Stack>
 
         <Stack direction="row" spacing={0.75} aria-hidden="true">
