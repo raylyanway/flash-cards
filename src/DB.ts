@@ -498,7 +498,10 @@ async function resolveContentUrl(group: string) {
     tried.push(url);
     try {
       const response = await fetch(url, { cache: "reload" });
-      if (response.ok) return { response, url };
+      const contentType = response.headers.get("content-type")?.toLowerCase();
+      if (response.ok && !contentType?.includes("text/html")) {
+        return { response, url };
+      }
     } catch {
       // Try the next supported file format.
     }
