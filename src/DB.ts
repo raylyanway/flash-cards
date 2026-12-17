@@ -313,6 +313,7 @@ export const DEFAULT_CONTENT: ContentOption[] = [
   { key: "body-parts", label: "Body Parts" },
   { key: "food", label: "Food" },
   { key: "sentences", label: "Sentences" },
+  { key: "civics_2025_questions", label: "Civics" },
 ];
 
 export const DEFAULT_COURSES = [
@@ -320,6 +321,11 @@ export const DEFAULT_COURSES = [
     id: "everyday-english",
     name: "Everyday English",
     groups: ["body-parts", "food", "sentences"],
+  },
+  {
+    id: "civics",
+    name: "Civics",
+    groups: ["civics_2025_questions"],
   },
 ] as const;
 
@@ -521,7 +527,15 @@ async function fetchAndSeed(currentGroup: string) {
   const text = url.endsWith(".gz")
     ? await decompressOrDecodeBuffer(await response.arrayBuffer())
     : await response.text();
-  const data = parseCsv(text);
+  const data = parseCsv(text, { requiredHeaders: ["text"] });
+  const cardOrder = data.map((item) => {
+    if (typeof item.text !== "string") {
+      throw new Error(
+        "Invalid content CSV: the 'text' column must contain strings.",
+      );
+    }
+    return item.text;
+  });
 
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
     await db.library.bulkPut(
@@ -535,7 +549,7 @@ async function fetchAndSeed(currentGroup: string) {
     await db.contentMetadata.put({
       ...metadata,
       group: currentGroup,
-      cardOrder: data.map((item) => item.text),
+      cardOrder,
     });
   });
 }
