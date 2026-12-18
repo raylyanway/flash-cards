@@ -8,6 +8,7 @@ import type {
   LibraryImportRow,
   LibraryRecord,
   LibraryRow,
+  ParsedRow,
   ProgressEntry,
   ProgressMap,
   SettingRecord,
@@ -35,6 +36,30 @@ db.version(1).stores({
 });
 
 export { db };
+
+type BuiltInGroupContent = {
+  rows: ParsedRow[];
+  courseId?: string;
+};
+
+const BUILT_IN_COURSE_BY_FILE: Record<string, string> = {
+  civics_2025_questions: "civics",
+  romanian: "romanian",
+};
+
+const BUILT_IN_CONTENT_ASSETS = Object.entries(
+  import.meta.glob<string>("/content/*", {
+    eager: true,
+    query: "?url",
+    import: "default",
+  }),
+)
+  .filter(([filePath]) => /\.csv(?:\.gz)?$/i.test(filePath))
+  .sort(([first], [second]) => first.localeCompare(second));
+
+let builtInContentPromise:
+  | Promise<Map<string, BuiltInGroupContent>>
+  | undefined;
 
 function toContentRecord(record: LibraryRecord): ContentRecord {
   return Object.fromEntries(
@@ -78,6 +103,7 @@ export async function getContentRows() {
 export async function getLibraryRows(
   fallbackProgress: ProgressMap = {},
 ): Promise<LibraryRow[]> {
+  const builtInGroups = await getBuiltInContentByGroup();
   const libraryRecords = await getOrderedLibraryRecords();
   return libraryRecords.map((record) => {
     const content = toContentRecord(record);
@@ -87,7 +113,7 @@ export async function getLibraryRows(
     return {
       content,
       progress,
-      isBuiltIn: DEFAULT_CONTENT.some((item) => item.key === content.group),
+      isBuiltIn: builtInGroups.has(content.group),
     };
   });
 }
@@ -136,7 +162,7 @@ export async function addLibraryCard(
   newText: string,
   answers: string[],
 ) {
-  assertNoBuiltInGroups([group], "added to");
+  await assertNoBuiltInGroups([group], "added to");
   const card = normalizeCardInput(newText, answers);
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
     const metadata = await db.contentMetadata.get(group);
@@ -167,7 +193,7 @@ export async function editLibraryCard(
   newText: string,
   answers: string[],
 ) {
-  assertNoBuiltInGroups([group], "edited");
+  await assertNoBuiltInGroups([group], "edited");
   const card = normalizeCardInput(newText, answers);
 
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
@@ -205,7 +231,7 @@ export async function importLibraryRows(
   rows: LibraryImportRow[],
   courseId?: string,
 ) {
-  assertNoBuiltInGroups(
+  await assertNoBuiltInGroups(
     rows.map((row) => row.group),
     "imported or overwritten",
   );
@@ -309,30 +335,9 @@ export async function importLibraryRows(
   return progressByGroup;
 }
 
-export const DEFAULT_CONTENT: ContentOption[] = [
-  { key: "body-parts", label: "Body Parts" },
-  { key: "food", label: "Food" },
-  { key: "sentences", label: "Sentences" },
-  { key: "civics_2025_questions", label: "Civics" },
-  { key: "romanian", label: "Romanian" },
-];
-
 export const DEFAULT_COURSES = [
-  {
-    id: "everyday-english",
-    name: "Everyday English",
-    groups: ["body-parts", "food", "sentences"],
-  },
-  {
-    id: "civics",
-    name: "Civics",
-    groups: ["civics_2025_questions"],
-  },
-  {
-    id: "romanian",
-    name: "Romanian",
-    groups: ["romanian"],
-  },
+  { id: "civics", name: "Civics" },
+  { id: "romanian", name: "Romanian" },
 ] as const;
 
 export const UNASSIGNED_COURSE_ID = "my-groups";
@@ -344,21 +349,22 @@ export function getCourseGroupKeys(
   assignments: CourseGroup[],
 ) {
   const selected = new Set(courseIds);
-  const builtInGroups = new Set(DEFAULT_CONTENT.map((option) => option.key));
   return options
     .filter((option) => {
-      if (builtInGroups.has(option.key)) {
+      if (option.isBuiltIn) {
         return (
-          DEFAULT_COURSES.some(
-            (course) =>
-              selected.has(course.id) &&
-              course.groups.some((group) => group === option.key),
-          ) ||
+          (option.builtInCourseId !== undefined &&
+            selected.has(option.builtInCourseId)) ||
           courses.some(
             (course) =>
               selected.has(course.id) &&
               course.builtInGroups?.includes(option.key),
-          )
+          ) ||
+          (option.builtInCourseId === undefined &&
+            selected.has(
+              assignments.find((entry) => entry.group === option.key)
+                ?.courseId ?? UNASSIGNED_COURSE_ID,
+            ))
         );
       }
       const owner =
@@ -388,7 +394,7 @@ export async function saveLibraryCourse(
 ) {
   const courseName = name.trim();
   if (!courseName) throw new Error("Course name is required.");
-  const builtInGroupKeys = new Set(DEFAULT_CONTENT.map((option) => option.key));
+  const builtInGroupKeys = new Set((await getBuiltInContentByGroup()).keys());
   const builtInGroups = groups.filter((group) => builtInGroupKeys.has(group));
   const customGroups = groups.filter((group) => !builtInGroupKeys.has(group));
   const courseId = id ?? crypto.randomUUID();
@@ -460,8 +466,8 @@ export async function deleteLibraryCourse(id: string) {
   });
 }
 
-function assertNoBuiltInGroups(groups: Iterable<string>, action: string) {
-  const builtInGroups = new Set(DEFAULT_CONTENT.map(({ key }) => key));
+async function assertNoBuiltInGroups(groups: Iterable<string>, action: string) {
+  const builtInGroups = await getBuiltInContentByGroup();
   const attemptedGroups = [
     ...new Set([...groups].filter((group) => builtInGroups.has(group))),
   ];
@@ -476,20 +482,13 @@ async function getStoreCountForGroup(group: string) {
   return db.library.where("group").equals(group).count();
 }
 
-export function getContentGroupBaseName(fileName: string) {
-  let name = fileName;
-  if (name.toLowerCase().endsWith(".gz")) name = name.slice(0, -3);
-  if (name.toLowerCase().endsWith(".csv")) name = name.slice(0, -4);
-  return name;
-}
-
 async function decompressOrDecodeBuffer(buffer: ArrayBuffer) {
   const bytes = new Uint8Array(buffer);
   if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) {
     return new TextDecoder().decode(buffer);
   }
 
-  if (!window.DecompressionStream) {
+  if (typeof DecompressionStream === "undefined") {
     throw new Error("Browser does not support gzip decompression.");
   }
 
@@ -497,22 +496,80 @@ async function decompressOrDecodeBuffer(buffer: ArrayBuffer) {
   return new Response(new Blob([buffer]).stream().pipeThrough(ds)).text();
 }
 
-async function resolveContentUrl(group: string) {
-  const tried: string[] = [];
-  for (const suffix of [".csv.gz", ".csv"]) {
-    const url = `${import.meta.env.BASE_URL}content/${group}${suffix}`;
-    tried.push(url);
-    try {
-      const response = await fetch(url, { cache: "reload" });
-      const contentType = response.headers.get("content-type")?.toLowerCase();
-      if (response.ok && !contentType?.includes("text/html")) {
-        return { response, url };
+async function loadBuiltInContentByGroup() {
+  const groups = new Map<string, BuiltInGroupContent>();
+  const assets = await Promise.all(
+    BUILT_IN_CONTENT_ASSETS.map(async ([filePath, url]) => {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error(`Failed to load built-in content file '${filePath}'.`);
       }
-    } catch {
-      // Try the next supported file format.
+      const contentType = response.headers.get("content-type")?.toLowerCase();
+      if (contentType?.includes("text/html")) {
+        throw new Error(
+          `Built-in content file '${filePath}' returned an HTML page.`,
+        );
+      }
+      const csvText = /\.csv\.gz$/i.test(filePath)
+        ? await decompressOrDecodeBuffer(await response.arrayBuffer())
+        : await response.text();
+      return { filePath, csvText };
+    }),
+  );
+
+  for (const asset of assets) {
+    if (!asset) continue;
+    const { filePath, csvText } = asset;
+    const rows = parseCsv(csvText);
+    if (
+      rows.length === 0 ||
+      !Object.prototype.hasOwnProperty.call(rows[0], "group")
+    ) {
+      continue;
+    }
+
+    const fileName = filePath
+      .split("/")
+      .pop()!
+      .replace(/\.csv(?:\.gz)?$/i, "");
+    const courseId = BUILT_IN_COURSE_BY_FILE[fileName.toLowerCase()];
+    for (const row of rows) {
+      if (typeof row.group !== "string" || !row.group.trim()) {
+        throw new Error(
+          `Built-in content file '${filePath}' has an invalid group value.`,
+        );
+      }
+      if (!Object.prototype.hasOwnProperty.call(row, "text")) {
+        throw new Error(
+          `Built-in content file '${filePath}' is missing the 'text' column.`,
+        );
+      }
+      const group = groups.get(row.group) ?? { rows: [], courseId };
+      if (group.courseId && courseId && group.courseId !== courseId) {
+        throw new Error(
+          `Built-in group '${row.group}' is assigned to multiple courses.`,
+        );
+      }
+      group.courseId ??= courseId;
+      group.rows.push(row);
+      groups.set(row.group, group);
     }
   }
-  throw new Error(`Failed to fetch content data. Tried: ${tried.join(", ")}`);
+  return groups;
+}
+
+function getBuiltInContentByGroup() {
+  if (!builtInContentPromise) {
+    builtInContentPromise = loadBuiltInContentByGroup().catch((error) => {
+      builtInContentPromise = undefined;
+      throw error;
+    });
+  }
+  return builtInContentPromise;
+}
+
+async function getBuiltInRowsForGroup(group: string) {
+  return (await getBuiltInContentByGroup()).get(group);
 }
 
 export async function getGroupOverviewProgress(
@@ -522,25 +579,20 @@ export async function getGroupOverviewProgress(
   if (records.length > 0) {
     return records.map((record) => record.learningProgress);
   }
-  if (!DEFAULT_CONTENT.some((content) => content.key === group)) return [];
-
-  const { response, url } = await resolveContentUrl(group);
-  const text = url.endsWith(".gz")
-    ? await decompressOrDecodeBuffer(await response.arrayBuffer())
-    : await response.text();
-  return parseCsv(text).map(() => ({ stage: 0, review: 0 }));
+  const content = await getBuiltInRowsForGroup(group);
+  return content ? content.rows.map(() => ({ stage: 0, review: 0 })) : [];
 }
 
 async function fetchAndSeed(currentGroup: string) {
-  const { response, url } = await resolveContentUrl(currentGroup);
-  const text = url.endsWith(".gz")
-    ? await decompressOrDecodeBuffer(await response.arrayBuffer())
-    : await response.text();
-  const data = parseCsv(text, { requiredHeaders: ["text"] });
-  const cardOrder = data.map((item) => {
+  const content = await getBuiltInRowsForGroup(currentGroup);
+  if (!content) {
+    throw new Error(`Built-in group '${currentGroup}' was not found.`);
+  }
+  const { rows } = content;
+  const cardOrder = rows.map((item) => {
     if (typeof item.text !== "string") {
       throw new Error(
-        "Invalid content CSV: the 'text' column must contain strings.",
+        `Built-in group '${currentGroup}' has a non-string text value.`,
       );
     }
     return item.text;
@@ -548,7 +600,7 @@ async function fetchAndSeed(currentGroup: string) {
 
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
     await db.library.bulkPut(
-      data.map((item) => ({
+      rows.map((item) => ({
         ...item,
         group: currentGroup,
         learningProgress: { stage: 0, review: 0 },
@@ -575,30 +627,6 @@ export async function getAllCardsForGroup(
   );
 }
 
-export function getDisplayNameForGroup(group: string) {
-  const defaultEntry = DEFAULT_CONTENT.find((item) => item.key === group);
-  if (defaultEntry) return defaultEntry.label;
-
-  return group
-    .replace(/[-_]/g, " ")
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-}
-
-async function getContentMetadata(
-  group: string,
-): Promise<ContentMetadata | undefined> {
-  return db.contentMetadata.get(group);
-}
-
-export async function setContentMetadata(metadata: {
-  group: string;
-  displayName: string;
-  importedAt: number;
-}) {
-  const previous = await db.contentMetadata.get(metadata.group);
-  await db.contentMetadata.put({ ...previous, ...metadata });
-}
-
 async function deleteContentMetadata(group: string) {
   await db.contentMetadata.delete(group);
 }
@@ -608,7 +636,7 @@ function deleteContentRecords(group: string) {
 }
 
 export async function deleteContent(group: string) {
-  assertNoBuiltInGroups([group], "deleted");
+  await assertNoBuiltInGroups([group], "deleted");
   await Promise.all([
     deleteContentRecords(group),
     deleteContentMetadata(group),
@@ -619,7 +647,7 @@ export async function deleteContent(group: string) {
 export async function deleteLibraryRows(
   rows: Array<{ group: string; text: string }>,
 ) {
-  assertNoBuiltInGroups(
+  await assertNoBuiltInGroups(
     rows.map((row) => row.group),
     "deleted",
   );
@@ -640,11 +668,7 @@ export async function deleteLibraryRows(
           .where("group")
           .equals(group)
           .toArray();
-        if (
-          remaining.length === 0 &&
-          !metadata?.displayName &&
-          !metadata?.importedAt
-        ) {
+        if (remaining.length === 0 && !metadata?.importedAt) {
           await db.contentMetadata.delete(group);
           await db.courseGroups.delete(group);
         } else if (metadata?.cardOrder) {
@@ -663,13 +687,8 @@ export async function deleteLibraryRows(
   );
 }
 
-export async function getContentDisplayName(group: string) {
-  const metadata = await getContentMetadata(group);
-  return metadata?.displayName || getDisplayNameForGroup(group);
-}
-
 export async function getUniqueContentGroups() {
-  const groups = new Set(DEFAULT_CONTENT.map((item) => item.key));
+  const groups = new Set((await getBuiltInContentByGroup()).keys());
   const [records, metadata] = await Promise.all([
     db.library.toArray(),
     db.contentMetadata.toArray(),
@@ -688,19 +707,25 @@ export async function getContentOptions() {
   const storedGroups = await getUniqueContentGroups();
   const optionSet = new Set<string>();
   const options: ContentOption[] = [];
+  const builtInContent = await getBuiltInContentByGroup();
 
-  for (const content of DEFAULT_CONTENT) {
-    optionSet.add(content.key);
-    options.push(content);
+  for (const [group, content] of builtInContent) {
+    optionSet.add(group);
+    options.push({
+      key: group,
+      label: group,
+      isBuiltIn: true,
+      ...(content.courseId ? { builtInCourseId: content.courseId } : {}),
+    });
   }
 
   for (const group of storedGroups) {
     if (optionSet.has(group)) continue;
     optionSet.add(group);
-    const metadata = await getContentMetadata(group);
     options.push({
       key: group,
-      label: metadata?.displayName || getDisplayNameForGroup(group),
+      label: group,
+      isBuiltIn: false,
     });
   }
 
@@ -740,7 +765,6 @@ export async function createLibraryGroup(
       }
       await db.contentMetadata.add({
         group,
-        displayName: group,
         importedAt: Date.now(),
       });
       if (courseId !== UNASSIGNED_COURSE_ID) {
@@ -752,7 +776,7 @@ export async function createLibraryGroup(
 }
 
 export async function importContent(group: string, cards: Card[]) {
-  assertNoBuiltInGroups([group], "imported or replaced");
+  await assertNoBuiltInGroups([group], "imported or replaced");
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
     const existingRows = await db.library
       .where("group")
@@ -785,12 +809,7 @@ export async function initializeGroupContent(currentGroup: string) {
   const groupCount = await getStoreCountForGroup(currentGroup);
 
   if (groupCount > 0) return getAllCardsForGroup(currentGroup);
-  if (
-    !DEFAULT_CONTENT.some((content) => content.key === currentGroup) &&
-    (await getContentMetadata(currentGroup))
-  ) {
-    return [];
-  }
+  if (!(await getBuiltInContentByGroup()).has(currentGroup)) return [];
 
   await fetchAndSeed(currentGroup);
   return getAllCardsForGroup(currentGroup);

@@ -2,7 +2,6 @@ import { create } from "zustand";
 import { createJSONStorage, persist, StateStorage } from "zustand/middleware";
 import {
   db,
-  DEFAULT_CONTENT,
   DEFAULT_COURSES,
   getContentOptions,
   getProgressForGroup,
@@ -34,7 +33,7 @@ const dbStorage: StateStorage = {
 };
 
 const DEFAULT_THEME: ThemePreference = "system";
-const DEFAULT_GROUP = "body-parts";
+const DEFAULT_GROUP = "civics";
 
 export type AppState = {
   _hasHydrated: boolean;
@@ -90,7 +89,7 @@ export type AppStore = AppState & AppActions;
 const DEFAULT_STATE: AppState = {
   _hasHydrated: false,
   initialized: false,
-  contentOptions: DEFAULT_CONTENT,
+  contentOptions: [],
   cards: [],
   learningSessionReady: false,
   currentCard: null,

@@ -47,7 +47,6 @@ import { TimedAlert } from "../../components/TimedAlert";
 import {
   addLibraryCard,
   createLibraryGroup,
-  DEFAULT_CONTENT,
   DEFAULT_COURSES,
   deleteLibraryCourse,
   deleteLibraryRows,
@@ -153,6 +152,9 @@ export function LibraryList() {
   const reviewIntervals = useAppStore((state) => state.reviewIntervals);
   const textLanguage = useAppStore((state) => state.textLanguage);
   const contentOptions = useAppStore((state) => state.contentOptions);
+  const builtInGroupKeys = contentOptions
+    .filter((option) => option.isBuiltIn)
+    .map((option) => option.key);
   const currentGroup = useAppStore((state) => state.currentGroup);
   const loadGroupData = useAppStore((state) => state.loadGroupData);
   const setProgress = useAppStore((state) => state.setProgress);
@@ -262,23 +264,26 @@ export function LibraryList() {
   const builtInCourse = DEFAULT_COURSES.find(
     (course) => course.id === selectedCourse,
   );
-  const courseForGroup = (group: string) =>
-    DEFAULT_COURSES.find((course) => course.groups.some((key) => key === group))
-      ?.id ??
-    courseGroups.find((entry) => entry.group === group)?.courseId ??
-    UNASSIGNED_COURSE_ID;
+  const courseForGroup = (group: string) => {
+    const option = contentOptions.find((entry) => entry.key === group);
+    if (option?.isBuiltIn) {
+      return option.builtInCourseId ?? UNASSIGNED_COURSE_ID;
+    }
+    return (
+      courseGroups.find((entry) => entry.group === group)?.courseId ??
+      UNASSIGNED_COURSE_ID
+    );
+  };
   const courseHasGroup = (courseId: string | null, group: string) => {
-    if (DEFAULT_CONTENT.some((option) => option.key === group)) {
+    const option = contentOptions.find((entry) => entry.key === group);
+    if (option?.isBuiltIn) {
       return (
-        DEFAULT_COURSES.some(
-          (course) =>
-            course.id === courseId &&
-            course.groups.some((key) => key === group),
-        ) ||
+        option.builtInCourseId === courseId ||
         courses.some(
           (course) =>
             course.id === courseId && course.builtInGroups?.includes(group),
-        )
+        ) ||
+        courseForGroup(group) === courseId
       );
     }
     return courseForGroup(group) === courseId;
@@ -303,8 +308,8 @@ export function LibraryList() {
   const selectedGroupOption = contentOptions.find(
     (option) => option.key === selectedGroup,
   );
-  const isBuiltInGroup = DEFAULT_CONTENT.some(
-    (option) => option.key === selectedGroup,
+  const isBuiltInGroup = contentOptions.some(
+    (option) => option.key === selectedGroup && option.isBuiltIn,
   );
   const selectedRows = React.useMemo(
     () => rows.filter((row) => selectedRowKeys.has(getRowKey(row))),
@@ -355,7 +360,11 @@ export function LibraryList() {
     setMessage(null);
     setIsLoading(true);
     try {
-      if (DEFAULT_CONTENT.some((content) => content.key === group)) {
+      if (
+        contentOptions.some(
+          (content) => content.key === group && content.isBuiltIn,
+        )
+      ) {
         await initializeGroupContent(group);
       }
       setRows(await getLibraryRows(progress));
@@ -516,7 +525,7 @@ export function LibraryList() {
 
   React.useEffect(() => {
     let active = true;
-    for (const option of DEFAULT_CONTENT) {
+    for (const option of contentOptions.filter((item) => item.isBuiltIn)) {
       void getGroupOverviewProgress(option.key)
         .then((entries) => {
           if (active) {
@@ -531,7 +540,7 @@ export function LibraryList() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [contentOptions]);
 
   const exportLibrary = () => {
     try {
@@ -811,7 +820,7 @@ export function LibraryList() {
       const importedRows = parseLibraryCsv(
         await file.text(),
         selectedGroup ?? undefined,
-        DEFAULT_CONTENT.map((option) => option.key),
+        builtInGroupKeys,
       );
       setIsImporting(true);
       const importedProgress = await importLibraryRows(
@@ -1252,9 +1261,7 @@ export function LibraryList() {
                   </Typography>
                 )}
                 {filteredCourseOptions.map((option) => {
-                  const isBuiltIn = DEFAULT_CONTENT.some(
-                    (content) => content.key === option.key,
-                  );
+                  const isBuiltIn = option.isBuiltIn ?? false;
                   const owner = allCourses.find(
                     (course) => course.id === courseForGroup(option.key),
                   );
@@ -1758,7 +1765,7 @@ export function LibraryList() {
                         courseOptions.map((option) => option.key),
                         rows,
                         builtInCounts,
-                        DEFAULT_CONTENT.map((option) => option.key),
+                        builtInGroupKeys,
                       );
                       return (
                         <React.Fragment key={course.id}>
@@ -1842,10 +1849,7 @@ export function LibraryList() {
           <List aria-label="Library groups" disablePadding>
             {[true, false].map((builtIn) => {
               const groups = filteredGroups.filter(
-                (option) =>
-                  DEFAULT_CONTENT.some(
-                    (content) => content.key === option.key,
-                  ) === builtIn,
+                (option) => (option.isBuiltIn ?? false) === builtIn,
               );
               if (groups.length === 0) return null;
               return (
@@ -1864,7 +1868,7 @@ export function LibraryList() {
                       [option.key],
                       rows,
                       builtInCounts,
-                      DEFAULT_CONTENT.map((content) => content.key),
+                      builtInGroupKeys,
                     );
                     return (
                       <React.Fragment key={option.key}>

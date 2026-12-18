@@ -1,4 +1,7 @@
 import "fake-indexeddb/auto";
+import { readFile } from "node:fs/promises";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -13,7 +16,46 @@ test("courses preserve and organize library data", async (context) => {
     appType: "custom",
   });
   const library = await vite.ssrLoadModule("/src/db.ts");
+  const originalFetch = globalThis.fetch;
+  const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  globalThis.fetch = async (input, init) => {
+    const url = typeof input === "string" ? input : input.url;
+    if (url.startsWith("/content/")) {
+      const file = await readFile(resolve(projectRoot, url.slice(1)));
+      return new Response(file, {
+        headers: {
+          "content-type": url.endsWith(".gz") ? "application/gzip" : "text/csv",
+        },
+      });
+    }
+    return originalFetch(input, init);
+  };
   try {
+    const builtInOptions = await library.getContentOptions();
+    assert.deepEqual(
+      builtInOptions
+        .filter((option) => option.isBuiltIn)
+        .map(({ key, label }) => [key, label]),
+      [
+        ["civics", "civics"],
+        ["numbers", "numbers"],
+        ["Informal Greetings", "Informal Greetings"],
+        ["Formal Greetings", "Formal Greetings"],
+      ],
+    );
+    assert.equal(
+      builtInOptions.find((option) => option.key === "civics").builtInCourseId,
+      "civics",
+    );
+    assert.equal(
+      builtInOptions.find((option) => option.key === "numbers").builtInCourseId,
+      undefined,
+    );
+    assert.deepEqual(library.DEFAULT_COURSES, [
+      { id: "civics", name: "Civics" },
+      { id: "romanian", name: "Romanian" },
+    ]);
+
     await context.test(
       "scroll highlights track delayed content and page scrolling",
       async () => {
@@ -640,13 +682,14 @@ test("courses preserve and organize library data", async (context) => {
 
     const firstCourse = await library.saveLibraryCourse(null, "First course", [
       "Legacy",
+      "numbers",
     ]);
     assert.deepEqual(await library.getCourseGroups(), [
       { group: "Legacy", courseId: firstCourse },
     ]);
     await library.saveLibraryCourse(firstCourse, "Renamed course", [
       "Legacy",
-      "food",
+      "numbers",
     ]);
     assert.equal((await library.getLibraryCourses())[0].name, "Renamed course");
     await library.createLibraryGroup("New group", firstCourse);
@@ -706,7 +749,7 @@ test("courses preserve and organize library data", async (context) => {
     const secondCourse = await library.saveLibraryCourse(
       null,
       "Second course",
-      ["Legacy", "food"],
+      ["Legacy", "numbers"],
     );
     assert.equal(
       (await library.getCourseGroups()).find(
@@ -720,11 +763,13 @@ test("courses preserve and organize library data", async (context) => {
     );
     assert.ok(
       (await library.getLibraryCourses()).filter((course) =>
-        course.builtInGroups.includes("food"),
+        course.builtInGroups.includes("numbers"),
       ).length === 2,
     );
     assert.equal(
-      (await library.getCourseGroups()).some((entry) => entry.group === "food"),
+      (await library.getCourseGroups()).some(
+        (entry) => entry.group === "numbers",
+      ),
       false,
     );
     const sharedGroups = library.getCourseGroupKeys(
@@ -733,7 +778,7 @@ test("courses preserve and organize library data", async (context) => {
       await library.getLibraryCourses(),
       await library.getCourseGroups(),
     );
-    assert.equal(sharedGroups.filter((group) => group === "food").length, 1);
+    assert.equal(sharedGroups.filter((group) => group === "numbers").length, 1);
     assert.equal(
       library
         .getCourseGroupKeys(
@@ -742,11 +787,11 @@ test("courses preserve and organize library data", async (context) => {
           await library.getLibraryCourses(),
           await library.getCourseGroups(),
         )
-        .includes("food"),
-      false,
+        .includes("numbers"),
+      true,
     );
     await library.db.library.add({
-      group: "food",
+      group: "numbers",
       text: "apple",
       answers: "fruit",
       learningProgress: { stage: 7, review: 123 },
@@ -761,13 +806,17 @@ test("courses preserve and organize library data", async (context) => {
     );
     assert.deepEqual(
       storedCourses.find((course) => course.id === secondCourse).builtInGroups,
-      ["food"],
+      ["numbers"],
     );
-    assert.ok(library.DEFAULT_COURSES[0].groups.includes("food"));
-    assert.equal((await library.getProgressForGroup("food")).apple.stage, 7);
+    assert.ok(
+      (await library.getContentOptions()).some(
+        (option) => option.key === "numbers" && option.isBuiltIn,
+      ),
+    );
+    assert.equal((await library.getProgressForGroup("numbers")).apple.stage, 7);
     await assert.rejects(
       library.saveLibraryCourse(library.UNASSIGNED_COURSE_ID, "My Groups", [
-        "food",
+        "numbers",
       ]),
       /cannot be changed/,
     );
@@ -850,5 +899,6 @@ test("courses preserve and organize library data", async (context) => {
   } finally {
     await library.db.delete();
     await vite.close();
+    globalThis.fetch = originalFetch;
   }
 });
