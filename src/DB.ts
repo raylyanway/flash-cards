@@ -314,6 +314,7 @@ export const DEFAULT_CONTENT: ContentOption[] = [
   { key: "food", label: "Food" },
   { key: "sentences", label: "Sentences" },
   { key: "civics_2025_questions", label: "Civics" },
+  { key: "greetings_a1", label: "Greetings A1" },
 ];
 
 export const DEFAULT_COURSES = [
@@ -326,6 +327,11 @@ export const DEFAULT_COURSES = [
     id: "civics",
     name: "Civics",
     groups: ["civics_2025_questions"],
+  },
+  {
+    id: "romanian",
+    name: "Romanian",
+    groups: ["greetings_a1"],
   },
 ] as const;
 
