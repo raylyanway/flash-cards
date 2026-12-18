@@ -26,6 +26,7 @@ import {
 import { TimedAlert } from "../components/TimedAlert";
 import {
   BUILT_IN_COURSES,
+  getBuiltInCoursesWithGroups,
   getCourseGroupKeys,
   getCourseGroups,
   getGroupOverviewProgress,
@@ -64,17 +65,19 @@ export function HomeScreen() {
 
   const courses = useMemo<LibraryCourse[]>(
     () => [
-      ...BUILT_IN_COURSES,
+      ...getBuiltInCoursesWithGroups(contentOptions),
       { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
       ...userCourses,
     ],
-    [userCourses],
+    [contentOptions, userCourses],
   );
   const selectedCourses = courses.filter((course) =>
     selectedCourseIds.includes(course.id),
   );
   const hasMissingCourses = selectedCourseIds.some(
-    (id) => !courses.some((course) => course.id === id),
+    (id) =>
+      !courses.some((course) => course.id === id) &&
+      !BUILT_IN_COURSES.some((course) => course.id === id),
   );
   const selectedGroups = useMemo(
     () =>

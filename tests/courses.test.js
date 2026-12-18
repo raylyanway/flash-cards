@@ -64,9 +64,43 @@ test("courses preserve and organize library data", async (context) => {
       {
         id: "romanian",
         name: "Romanian",
-        groups: ["Informal Greetings", "Formal Greetings"],
+        files: ["romanian"],
       },
     ]);
+    assert.deepEqual(library.getBuiltInCoursesWithGroups([]), []);
+    assert.deepEqual(
+      library
+        .getBuiltInCoursesWithGroups(
+          builtInOptions.filter(
+            (option) => option.builtInCourseId === "romanian",
+          ),
+        )
+        .map((course) => course.id),
+      ["romanian"],
+    );
+    assert.equal(
+      library.getBuiltInCourseIdForGroup("numbers", "numbers", [
+        {
+          id: "numbers-course",
+          name: "Numbers",
+          groups: [],
+          files: ["numbers"],
+        },
+      ]),
+      "numbers-course",
+    );
+    assert.equal(
+      library.getBuiltInCourseIdForGroup("numbers", "numbers", [
+        {
+          id: "numbers-course",
+          name: "Numbers",
+          groups: [],
+          files: ["numbers"],
+          excludeGroups: ["numbers"],
+        },
+      ]),
+      undefined,
+    );
 
     await context.test(
       "scroll highlights track delayed content and page scrolling",

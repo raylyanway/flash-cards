@@ -47,10 +47,10 @@ import { TimedAlert } from "../../components/TimedAlert";
 import {
   addLibraryCard,
   createLibraryGroup,
-  BUILT_IN_COURSES,
   deleteLibraryCourse,
   deleteLibraryRows,
   editLibraryCard,
+  getBuiltInCoursesWithGroups,
   getCourseGroups,
   getGroupOverviewProgress,
   getLibraryCourses,
@@ -253,15 +253,16 @@ export function LibraryList() {
     }
     return matches;
   }, [rows, search, selectedGroup, sortOrder]);
+  const builtInCourses = getBuiltInCoursesWithGroups(contentOptions);
   const allCourses: LibraryCourse[] = [
-    ...BUILT_IN_COURSES,
+    ...builtInCourses,
     { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
     ...courses,
   ];
   const selectedCourseOption = allCourses.find(
     (course) => course.id === selectedCourse,
   );
-  const builtInCourse = BUILT_IN_COURSES.find(
+  const builtInCourse = builtInCourses.find(
     (course) => course.id === selectedCourse,
   );
   const courseForGroup = (group: string) => {
@@ -1724,7 +1725,7 @@ export function LibraryList() {
               {
                 label: "Built-in",
                 courses: filteredCourses.filter((course) =>
-                  BUILT_IN_COURSES.some((builtIn) => builtIn.id === course.id),
+                  builtInCourses.some((builtIn) => builtIn.id === course.id),
                 ),
               },
               {
@@ -1732,9 +1733,7 @@ export function LibraryList() {
                 courses: filteredCourses.filter(
                   (course) =>
                     course.id !== UNASSIGNED_COURSE_ID &&
-                    !BUILT_IN_COURSES.some(
-                      (builtIn) => builtIn.id === course.id,
-                    ),
+                    !builtInCourses.some((builtIn) => builtIn.id === course.id),
                 ),
               },
               {

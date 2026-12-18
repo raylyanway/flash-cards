@@ -42,18 +42,33 @@ type BuiltInGroupContent = {
   courseId?: string;
 };
 
-export const BUILT_IN_COURSES = [
+type BuiltInCourse = {
+  id: string;
+  name: string;
+  groups?: readonly string[];
+  files?: readonly string[];
+  excludeGroups?: readonly string[];
+};
+
+export const BUILT_IN_COURSES: readonly BuiltInCourse[] = [
   { id: "civics", name: "Civics", groups: ["civics"] },
   {
     id: "romanian",
     name: "Romanian",
-    groups: ["Informal Greetings", "Formal Greetings"],
+    files: ["romanian"],
   },
-] as const;
+];
 
-function getBuiltInCourseIdForGroup(group: string) {
-  const matchingCourses = BUILT_IN_COURSES.filter((course) =>
-    course.groups.some((courseGroup) => courseGroup === group),
+export function getBuiltInCourseIdForGroup(
+  group: string,
+  fileName: string,
+  courses: readonly BuiltInCourse[] = BUILT_IN_COURSES,
+) {
+  const matchingCourses = courses.filter(
+    (course) =>
+      !course.excludeGroups?.includes(group) &&
+      (course.groups?.includes(group) === true ||
+        course.files?.includes(fileName) === true),
   );
   if (matchingCourses.length > 1) {
     throw new Error(
@@ -61,6 +76,18 @@ function getBuiltInCourseIdForGroup(group: string) {
     );
   }
   return matchingCourses[0]?.id;
+}
+
+export function getBuiltInCoursesWithGroups(options: ContentOption[]) {
+  const courseIds = new Set(
+    options
+      .filter(
+        (option): option is ContentOption & { builtInCourseId: string } =>
+          option.isBuiltIn === true && option.builtInCourseId !== undefined,
+      )
+      .map((option) => option.builtInCourseId),
+  );
+  return BUILT_IN_COURSES.filter((course) => courseIds.has(course.id));
 }
 
 const BUILT_IN_CONTENT_ASSETS = Object.entries(
@@ -538,6 +565,10 @@ async function loadBuiltInContentByGroup() {
     ) {
       continue;
     }
+    const fileName = filePath
+      .split("/")
+      .pop()!
+      .replace(/\.csv(?:\.gz)?$/i, "");
 
     for (const row of rows) {
       if (typeof row.group !== "string" || !row.group.trim()) {
@@ -550,7 +581,7 @@ async function loadBuiltInContentByGroup() {
           `Built-in content file '${filePath}' is missing the 'text' column.`,
         );
       }
-      const courseId = getBuiltInCourseIdForGroup(row.group);
+      const courseId = getBuiltInCourseIdForGroup(row.group, fileName);
       const group = groups.get(row.group) ?? { rows: [], courseId };
       if (group.courseId && courseId && group.courseId !== courseId) {
         throw new Error(

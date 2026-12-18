@@ -19,7 +19,9 @@ CSV.GZ files under `content/` that contain a `group` column are loaded as
 built-in content. Each row's `group` value is used as the group name exactly
 as written; files without a `group` column are ignored. Built-in course
 membership is defined by group values in `BUILT_IN_COURSES` in `src/DB.ts` and
-cannot be edited.
+cannot be edited. A course can also include every group from named source files
+(`files`, without `.csv` or `.csv.gz`), and omit specific groups with
+`excludeGroups`. Built-in courses without any discovered groups are hidden.
 
 Groups not assigned to a course appear in My Groups. Custom courses can be
 renamed, deleted, and edited to move groups between courses. Deleting a course
