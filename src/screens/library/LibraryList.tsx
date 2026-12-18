@@ -136,8 +136,8 @@ function formatValue(value: unknown) {
   return String(value);
 }
 
-function formatAnswersForEdit(answers: string | string[] | undefined) {
-  return Array.isArray(answers) ? answers.join(" | ") : (answers ?? "");
+function formatAnswersForEdit(answers: string | undefined) {
+  return answers ?? "";
 }
 
 function formatExtraDetails(row: LibraryRow) {
@@ -227,10 +227,7 @@ export function LibraryList() {
         return false;
       }
       if (!query) return true;
-      const answers = Array.isArray(row.content.answers)
-        ? row.content.answers
-        : [row.content.answers ?? ""];
-      return [row.content.text, ...answers].some((value) =>
+      return [row.content.text, row.content.answers ?? ""].some((value) =>
         value.toLocaleLowerCase().includes(query),
       );
     });
@@ -679,14 +676,8 @@ export function LibraryList() {
     if (!group || isBuiltInGroup || isUpdatingSelection) return;
     if (!isAddDialogOpen && (!editingRow || editingRow.isBuiltIn)) return;
     const text = editText.trim();
-    const answers =
-      editingRow &&
-      editAnswers === formatAnswersForEdit(editingRow.content.answers)
-        ? Array.isArray(editingRow.content.answers)
-          ? editingRow.content.answers
-          : [editingRow.content.answers ?? ""]
-        : editAnswers.split("|").map((answer) => answer.trim());
-    if (!text || answers.some((answer) => !answer)) {
+    const answers = editAnswers.trim();
+    if (!text || !answers) {
       setEditError("Enter text and at least one non-empty answer");
       return;
     }
@@ -1447,7 +1438,6 @@ export function LibraryList() {
                 minRows={2}
                 maxRows={6}
                 label="Answers"
-                helperText="Separate multiple answers with |"
                 value={editAnswers}
                 disabled={isUpdatingSelection}
                 onChange={(event) => setEditAnswers(event.target.value)}
@@ -1669,8 +1659,8 @@ export function LibraryList() {
                 }}
               >
                 {selectedGroup
-                  ? "text,answers\nhello,hi\ngoodbye,bye|see you"
-                  : "group,text,answers\nmy-cards,hello,hi\nmore-cards,goodbye,bye|see you"}
+                  ? "text,answers\nhello,hi\ngoodbye,bye"
+                  : "group,text,answers\nmy-cards,hello,hi\nmore-cards,goodbye,bye"}
               </Typography>
             </Box>
             <Typography

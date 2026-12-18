@@ -122,9 +122,7 @@ export function getStageName(
 }
 
 export function getAnswerText(card: Card) {
-  return Array.isArray(card.answers)
-    ? card.answers.join(", ")
-    : card.answers || card.text;
+  return card.answers || card.text;
 }
 
 export function getCardSides(card: Card, reverse: boolean) {

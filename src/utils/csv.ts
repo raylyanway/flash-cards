@@ -33,22 +33,6 @@ function serializeLibraryCell(value: unknown) {
 }
 
 function serializeLibraryAnswers(value: unknown) {
-  if (typeof value === "string" && value.includes("|")) {
-    return JSON.stringify([value]);
-  }
-  if (Array.isArray(value)) {
-    const joined = value.join("|");
-    if (
-      value.some(
-        (answer) => typeof answer !== "string" || answer.includes("|"),
-      ) ||
-      joined.trimStart().startsWith("[") ||
-      joined.trimStart().startsWith("{")
-    ) {
-      return JSON.stringify(value);
-    }
-    return joined;
-  }
   return serializeLibraryCell(value);
 }
 
@@ -72,7 +56,12 @@ export function createCsvFromCards(cards: Card[]) {
   return papaparse.unparse(
     cards.map((card) =>
       Object.fromEntries(
-        headers.map((key) => [key, serializeCellValue(card[key])]),
+        headers.map((key) => [
+          key,
+          (key === "answers"
+            ? serializeLibraryAnswers(card[key])
+            : serializeCellValue(card[key])) ?? "",
+        ]),
       ),
     ),
     { columns: headers },
@@ -218,20 +207,8 @@ export function parseLibraryCsv(
     if (!group.trim() || !text.trim()) {
       throw new Error(`CSV row ${index + 2} must include a group and text.`);
     }
-    const answers =
-      typeof row.answers === "string" && row.answers.includes("|")
-        ? row.answers.split("|").map((answer) => answer.trim())
-        : row.answers;
-    if (
-      !(
-        (typeof answers === "string" && answers.trim()) ||
-        (Array.isArray(answers) &&
-          answers.length > 0 &&
-          answers.every(
-            (answer) => typeof answer === "string" && answer.trim(),
-          ))
-      )
-    ) {
+    const answers = row.answers;
+    if (typeof answers !== "string" || !answers.trim()) {
       throw new Error(
         `CSV row ${index + 2} must include at least one non-empty answer.`,
       );

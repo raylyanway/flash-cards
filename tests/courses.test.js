@@ -541,7 +541,7 @@ test("courses preserve and organize library data", async (context) => {
               {
                 group: "first",
                 text: "same",
-                answers: ["привет", "здравствуйте"],
+                answers: "привет",
               },
               { group: "second", text: "same", answers: "hello" },
             ],
@@ -600,7 +600,7 @@ test("courses preserve and organize library data", async (context) => {
           }
           await runTimer(3000);
           assert.equal(session.answerRevealed, true);
-          assert.equal(spoken[0].text, "привет, здравствуйте");
+          assert.equal(spoken[0].text, "привет");
           assert.equal(spoken[0].lang, "ru-RU");
           assert.equal(spoken[0].voice, voices[1]);
           assert.equal(session.isSpeaking, true);
@@ -739,7 +739,7 @@ test("courses preserve and organize library data", async (context) => {
     ]);
     assert.equal((await library.getLibraryCourses())[0].name, "Renamed course");
     await library.createLibraryGroup("New group", firstCourse);
-    await library.addLibraryCard("New group", "word", ["answer"]);
+    await library.addLibraryCard("New group", "word", "answer");
     assert.ok(
       (await library.getCourseGroups()).some(
         (entry) =>
@@ -749,7 +749,7 @@ test("courses preserve and organize library data", async (context) => {
     await context.test(
       "learning loads unique groups and saves their progress independently",
       async () => {
-        await library.addLibraryCard("New group", "hello", ["another answer"]);
+        await library.addLibraryCard("New group", "hello", "another answer");
         const { useAppStore } = await vite.ssrLoadModule(
           "/src/store/useAppStore.ts",
         );

@@ -183,27 +183,22 @@ export async function saveProgressForGroup(
   });
 }
 
-function normalizeCardInput(newText: string, answers: string[]) {
+function normalizeCardInput(newText: string, answers: string) {
   const text = newText.trim();
-  const normalizedAnswers = answers.map((answer) => answer.trim());
-  if (
-    !text ||
-    normalizedAnswers.length === 0 ||
-    normalizedAnswers.some((answer) => !answer)
-  ) {
+  const normalizedAnswer = answers.trim();
+  if (!text || !normalizedAnswer) {
     throw new Error("Text and at least one non-empty answer are required.");
   }
   return {
     text,
-    answers:
-      normalizedAnswers.length === 1 ? normalizedAnswers[0] : normalizedAnswers,
+    answers: normalizedAnswer,
   };
 }
 
 export async function addLibraryCard(
   group: string,
   newText: string,
-  answers: string[],
+  answers: string,
 ) {
   await assertNoBuiltInGroups([group], "added to");
   const card = normalizeCardInput(newText, answers);
@@ -234,7 +229,7 @@ export async function editLibraryCard(
   group: string,
   originalText: string,
   newText: string,
-  answers: string[],
+  answers: string,
 ) {
   await assertNoBuiltInGroups([group], "edited");
   const card = normalizeCardInput(newText, answers);
