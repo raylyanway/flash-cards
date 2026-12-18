@@ -180,7 +180,7 @@ function LearningSessionScreen() {
   );
   const promptScroll = useScrollFades(
     currentCard
-      ? JSON.stringify([currentCard.group, currentCard.text, reverseCards])
+      ? JSON.stringify([currentCard.group, currentCard.front, reverseCards])
       : null,
   );
   const answerScroll = useScrollFades(revealedAnswerText);

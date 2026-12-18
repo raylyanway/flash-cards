@@ -362,7 +362,7 @@ export function SettingsScreen() {
         <SettingsSection title="Speech" icon={<RecordVoiceOverRounded />}>
           <Stack spacing={2} sx={{ maxWidth: 520 }}>
             <Typography variant="body2" color="text.secondary">
-              Choose the voice language for card text and answers separately.
+              Choose the voice language for card front and back separately.
               Available choices depend on the voices installed on this device.
             </Typography>
             <SpeechLanguagePicker

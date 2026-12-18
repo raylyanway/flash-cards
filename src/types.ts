@@ -1,8 +1,8 @@
 export type ThemePreference = "system" | "light" | "dark";
 
 export type Card = {
-  text: string;
-  answers?: string;
+  front: string;
+  back?: string;
   group?: string;
   [key: string]: unknown;
 };

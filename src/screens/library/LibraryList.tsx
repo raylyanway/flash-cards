@@ -79,12 +79,12 @@ import {
 } from "../../utils/csv";
 import { speakWord } from "../../utils/speech";
 
-type SortOrder = "default" | "text-asc" | "text-desc" | "stage";
+type SortOrder = "default" | "front-asc" | "front-desc" | "stage";
 
 const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
   { value: "default", label: "Default" },
-  { value: "text-asc", label: "Text A–Z" },
-  { value: "text-desc", label: "Text Z–A" },
+  { value: "front-asc", label: "Front A–Z" },
+  { value: "front-desc", label: "Front Z–A" },
   { value: "stage", label: "By stage" },
 ];
 
@@ -126,7 +126,7 @@ function LibraryAlert({
 }
 
 function getRowKey(row: LibraryRow) {
-  return JSON.stringify([row.content.group, row.content.text]);
+  return JSON.stringify([row.content.group, row.content.front]);
 }
 
 function formatValue(value: unknown) {
@@ -136,13 +136,13 @@ function formatValue(value: unknown) {
   return String(value);
 }
 
-function formatAnswersForEdit(answers: string | undefined) {
-  return answers ?? "";
+function formatBackForEdit(back: string | undefined) {
+  return back ?? "";
 }
 
 function formatExtraDetails(row: LibraryRow) {
   return Object.entries(row.content)
-    .filter(([field]) => !["group", "text", "answers"].includes(field))
+    .filter(([field]) => !["group", "front", "back"].includes(field))
     .map(([field, value]) => `${field}: ${formatValue(value)}`)
     .filter((detail) => !detail.endsWith(": "));
 }
@@ -227,21 +227,21 @@ export function LibraryList() {
         return false;
       }
       if (!query) return true;
-      return [row.content.text, row.content.answers ?? ""].some((value) =>
+      return [row.content.front, row.content.back ?? ""].some((value) =>
         value.toLocaleLowerCase().includes(query),
       );
     });
-    if (sortOrder === "text-asc" || sortOrder === "text-desc") {
+    if (sortOrder === "front-asc" || sortOrder === "front-desc") {
       matches.sort((first, second) => {
-        const comparison = first.content.text.localeCompare(
-          second.content.text,
+        const comparison = first.content.front.localeCompare(
+          second.content.front,
           undefined,
           {
             numeric: true,
             sensitivity: "base",
           },
         );
-        return sortOrder === "text-asc" ? comparison : -comparison;
+        return sortOrder === "front-asc" ? comparison : -comparison;
       });
     } else if (sortOrder === "stage") {
       matches.sort(
@@ -341,7 +341,7 @@ export function LibraryList() {
     }
     speakingRowRef.current = rowKey;
     setSpeakingRow(rowKey);
-    speakWord(row.content.text, textLanguage, () => {
+    speakWord(row.content.front, textLanguage, () => {
       if (speechId === speechIdRef.current) {
         speakingRowRef.current = null;
         setSpeakingRow(null);
@@ -577,13 +577,13 @@ export function LibraryList() {
             rows
               .filter((libraryRow) => libraryRow.content.group === group)
               .map((libraryRow) => [
-                libraryRow.content.text,
-                progress[group]?.[libraryRow.content.text] ??
+                libraryRow.content.front,
+                progress[group]?.[libraryRow.content.front] ??
                   libraryRow.progress,
               ]),
           );
         }
-        nextProgress[group][row.content.text] = {
+        nextProgress[group][row.content.front] = {
           stage,
           review: 0,
         };
@@ -650,8 +650,8 @@ export function LibraryList() {
     if (selectedRows.length !== 1 || selectedRows[0].isBuiltIn) return;
     const row = selectedRows[0];
     setEditingRow(row);
-    setEditText(row.content.text);
-    setEditAnswers(formatAnswersForEdit(row.content.answers));
+    setEditText(row.content.front);
+    setEditAnswers(formatBackForEdit(row.content.back));
     setEditError(null);
   };
 
@@ -675,10 +675,10 @@ export function LibraryList() {
     const group = isAddDialogOpen ? selectedGroup : editingRow?.content.group;
     if (!group || isBuiltInGroup || isUpdatingSelection) return;
     if (!isAddDialogOpen && (!editingRow || editingRow.isBuiltIn)) return;
-    const text = editText.trim();
-    const answers = editAnswers.trim();
-    if (!text || !answers) {
-      setEditError("Enter text and at least one non-empty answer");
+    const front = editText.trim();
+    const back = editAnswers.trim();
+    if (!front || !back) {
+      setEditError("Enter front and back");
       return;
     }
 
@@ -689,18 +689,18 @@ export function LibraryList() {
         rows
           .filter((row) => row.content.group === group)
           .map((row) => [
-            row.content.text,
-            progress[group]?.[row.content.text] ?? row.progress,
+            row.content.front,
+            progress[group]?.[row.content.front] ?? row.progress,
           ]),
       );
       if (isAddDialogOpen) {
-        await addLibraryCard(group, text, answers);
-        nextGroupProgress[text] = { stage: 0, review: 0 };
+        await addLibraryCard(group, front, back);
+        nextGroupProgress[front] = { stage: 0, review: 0 };
       } else if (editingRow) {
-        const cardProgress = nextGroupProgress[editingRow.content.text];
-        delete nextGroupProgress[editingRow.content.text];
-        nextGroupProgress[text] = cardProgress;
-        await editLibraryCard(group, editingRow.content.text, text, answers);
+        const cardProgress = nextGroupProgress[editingRow.content.front];
+        delete nextGroupProgress[editingRow.content.front];
+        nextGroupProgress[front] = cardProgress;
+        await editLibraryCard(group, editingRow.content.front, front, back);
       }
       await setProgress({ [group]: nextGroupProgress });
       if (group === currentGroup) await loadGroupData(group);
@@ -743,8 +743,8 @@ export function LibraryList() {
                 row.content.group === group && !removedKeys.has(getRowKey(row)),
             )
             .map((row) => [
-              row.content.text,
-              progress[group]?.[row.content.text] ?? row.progress,
+              row.content.front,
+              progress[group]?.[row.content.front] ?? row.progress,
             ]),
         );
       }
@@ -752,7 +752,7 @@ export function LibraryList() {
       await deleteLibraryRows(
         removableRows.map((row) => ({
           group: row.content.group,
-          text: row.content.text,
+          front: row.content.front,
         })),
       );
       await setProgress(nextProgress);
@@ -926,7 +926,7 @@ export function LibraryList() {
               ? "Course name"
               : selectedGroup === null
                 ? "Group name"
-                : "Text or answer"
+                : "Front or back"
           }
           value={activeSearch}
           onChange={(event) => updateSearch(event.target.value)}
@@ -1426,7 +1426,7 @@ export function LibraryList() {
                 multiline
                 minRows={2}
                 maxRows={6}
-                label="Text"
+                label="Front"
                 value={editText}
                 disabled={isUpdatingSelection}
                 onChange={(event) => setEditText(event.target.value)}
@@ -1437,7 +1437,7 @@ export function LibraryList() {
                 multiline
                 minRows={2}
                 maxRows={6}
-                label="Answers"
+                label="Back"
                 value={editAnswers}
                 disabled={isUpdatingSelection}
                 onChange={(event) => setEditAnswers(event.target.value)}
@@ -1659,8 +1659,8 @@ export function LibraryList() {
                 }}
               >
                 {selectedGroup
-                  ? "text,answers\nhello,hi\ngoodbye,bye"
-                  : "group,text,answers\nmy-cards,hello,hi\nmore-cards,goodbye,bye"}
+                  ? "front,back\nhello,hi\ngoodbye,bye"
+                  : "group,front,back\nmy-cards,hello,hi\nmore-cards,goodbye,bye"}
               </Typography>
             </Box>
             <Typography
@@ -1669,8 +1669,8 @@ export function LibraryList() {
               sx={{ overflowWrap: "anywhere" }}
             >
               {selectedGroup
-                ? `CSV requires 'text' and 'answers' columns. The 'group' column is optional; if present, only '${selectedGroup}' rows are imported and other groups are ignored.`
-                : "CSV requires group, text and answers. New groups are created, existing cards are updated, and built-in groups are skipped."}
+                ? `CSV requires 'front' and 'back' columns. The 'group' column is optional; if present, only '${selectedGroup}' rows are imported and other groups are ignored.`
+                : "CSV requires group, front and back. New groups are created, existing cards are updated, and built-in groups are skipped."}
             </Typography>
           </Stack>
         </DialogContent>
@@ -1979,20 +1979,20 @@ export function LibraryList() {
             </Stack>
           </ListItem>
           {filteredRows.map((row) => {
-            const answers = formatValue(row.content.answers);
+            const back = formatValue(row.content.back);
             const extraDetails = formatExtraDetails(row);
             const isSelected = selectedRowKeys.has(getRowKey(row));
             const isSpeaking = speakingRow === getRowKey(row);
 
             return (
-              <React.Fragment key={`${row.content.group}:${row.content.text}`}>
+              <React.Fragment key={`${row.content.group}:${row.content.front}`}>
                 <ListItem disablePadding>
                   <ListItemButton
                     component="button"
                     type="button"
                     role="checkbox"
                     aria-checked={isSelected}
-                    aria-label={`Select ${row.content.text}`}
+                    aria-label={`Select ${row.content.front}`}
                     selected={isSelected}
                     onClick={() => toggleRowSelection(row, !isSelected)}
                     sx={(theme) => ({
@@ -2025,16 +2025,16 @@ export function LibraryList() {
                           overflowWrap: "anywhere",
                         }}
                       >
-                        {row.content.text}
+                        {row.content.front}
                       </Typography>
-                      {answers && (
+                      {back && (
                         <Typography
                           component="div"
                           variant="body2"
                           color="text.secondary"
                           sx={{ overflowWrap: "anywhere" }}
                         >
-                          {answers}
+                          {back}
                         </Typography>
                       )}
                       {extraDetails.length > 0 && (
@@ -2055,7 +2055,7 @@ export function LibraryList() {
                     />
                   </ListItemButton>
                   <IconButton
-                    aria-label={`${isSpeaking ? "Stop pronunciation of" : "Pronounce"} ${row.content.text}`}
+                    aria-label={`${isSpeaking ? "Stop pronunciation of" : "Pronounce"} ${row.content.front}`}
                     title={isSpeaking ? "Stop pronunciation" : "Pronounce text"}
                     onClick={() => togglePronunciation(row)}
                     sx={{ flexShrink: 0, mx: 0.5 }}

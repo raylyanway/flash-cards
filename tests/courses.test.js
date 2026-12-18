@@ -451,8 +451,8 @@ test("courses preserve and organize library data", async (context) => {
           getSessionNextDueTimestamp,
         } = await vite.ssrLoadModule("/src/utils/cardProgress.ts");
         const cards = [
-          { group: "first", text: "same" },
-          { group: "second", text: "same" },
+          { group: "first", front: "same" },
+          { group: "second", front: "same" },
         ];
         const progress = {
           first: { same: { stage: 5, review: 10 } },
@@ -540,10 +540,10 @@ test("courses preserve and organize library data", async (context) => {
             cards: [
               {
                 group: "first",
-                text: "same",
-                answers: "привет",
+                front: "same",
+                back: "привет",
               },
-              { group: "second", text: "same", answers: "hello" },
+              { group: "second", front: "same", back: "hello" },
             ],
             progress: {
               first: { same: { stage: 0, review: 0 } },
@@ -707,8 +707,8 @@ test("courses preserve and organize library data", async (context) => {
     assert.equal(library.db.verno, 1);
     await library.db.library.add({
       group: "Legacy",
-      text: "hello",
-      answers: "hi",
+      front: "hello",
+      back: "hi",
       learningProgress: { stage: 5, review: 123 },
     });
     assert.deepEqual(await library.getCourseGroups(), []);
@@ -758,7 +758,7 @@ test("courses preserve and organize library data", async (context) => {
           .loadLearningGroups(["Legacy", "New group", "Legacy"]);
         const session = useAppStore.getState();
         assert.equal(
-          session.cards.filter((card) => card.text === "hello").length,
+          session.cards.filter((card) => card.front === "hello").length,
           2,
         );
         assert.equal(session.progress.Legacy.hello.stage, 5);
@@ -838,8 +838,8 @@ test("courses preserve and organize library data", async (context) => {
     );
     await library.db.library.add({
       group: "numbers",
-      text: "apple",
-      answers: "fruit",
+      front: "apple",
+      back: "fruit",
       learningProgress: { stage: 7, review: 123 },
     });
     await library.saveLibraryCourse(firstCourse, "Renamed course", [
@@ -875,7 +875,7 @@ test("courses preserve and organize library data", async (context) => {
     );
 
     await library.importLibraryRows(
-      [{ group: "Imported", card: { text: "cat", answers: "animal" } }],
+      [{ group: "Imported", card: { front: "cat", back: "animal" } }],
       firstCourse,
     );
     assert.ok(
@@ -886,8 +886,8 @@ test("courses preserve and organize library data", async (context) => {
     await assert.rejects(
       library.importLibraryRows(
         [
-          { group: "Fresh", card: { text: "new", answers: "new" } },
-          { group: "Legacy", card: { text: "hello", answers: "changed" } },
+          { group: "Fresh", card: { front: "new", back: "new" } },
+          { group: "Legacy", card: { front: "hello", back: "changed" } },
         ],
         firstCourse,
       ),
@@ -899,15 +899,15 @@ test("courses preserve and organize library data", async (context) => {
     );
     assert.equal(
       (await library.getContentRows()).find((row) => row.group === "Legacy")
-        .answers,
+        .back,
       "hi",
     );
 
     await library.importLibraryRows(
-      [{ group: "Transient", card: { text: "word", answers: "answer" } }],
+      [{ group: "Transient", card: { front: "word", back: "answer" } }],
       firstCourse,
     );
-    await library.deleteLibraryRows([{ group: "Transient", text: "word" }]);
+    await library.deleteLibraryRows([{ group: "Transient", front: "word" }]);
     assert.equal(
       (await library.getCourseGroups()).some(
         (entry) => entry.group === "Transient",
@@ -915,7 +915,7 @@ test("courses preserve and organize library data", async (context) => {
       false,
     );
     await library.importLibraryRows(
-      [{ group: "Transient", card: { text: "new", answers: "answer" } }],
+      [{ group: "Transient", card: { front: "new", back: "answer" } }],
       library.UNASSIGNED_COURSE_ID,
     );
     assert.equal(

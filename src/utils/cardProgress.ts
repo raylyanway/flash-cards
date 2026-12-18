@@ -89,8 +89,8 @@ export function initializeMissingProgress(
 ) {
   const next = { ...progress };
   for (const card of cards) {
-    if (!next[card.text]) {
-      next[card.text] = { stage: 0, review: 0 };
+    if (!next[card.front]) {
+      next[card.front] = { stage: 0, review: 0 };
     }
   }
   return next;
@@ -122,14 +122,14 @@ export function getStageName(
 }
 
 export function getAnswerText(card: Card) {
-  return card.answers || card.text;
+  return card.back || card.front;
 }
 
 export function getCardSides(card: Card, reverse: boolean) {
   const answer = getAnswerText(card);
   return reverse
-    ? { prompt: answer, answer: card.text }
-    : { prompt: card.text, answer };
+    ? { prompt: answer, answer: card.front }
+    : { prompt: card.front, answer };
 }
 
 export function countStages(progress: GroupProgress) {
@@ -146,7 +146,7 @@ export function getSessionCardProgress(
   progress: ProgressMap,
   fallbackGroup: string,
 ) {
-  return progress[card.group ?? fallbackGroup]?.[card.text];
+  return progress[card.group ?? fallbackGroup]?.[card.front];
 }
 
 export function countSessionStages(
@@ -206,7 +206,7 @@ export function getCompletePercent(cards: Card[], progress: GroupProgress) {
 export function getNextDueTimestamp(cards: Card[], progress: GroupProgress) {
   let nextTime: number | null = null;
   for (const card of cards) {
-    const cardProgress = progress[card.text];
+    const cardProgress = progress[card.front];
     if (!cardProgress || cardProgress.stage >= MASTERED_STAGE) continue;
     if (nextTime === null || cardProgress.review < nextTime) {
       nextTime = cardProgress.review;

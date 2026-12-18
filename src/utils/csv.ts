@@ -44,7 +44,7 @@ export function createCsvFromCards(cards: Card[]) {
     });
   }
 
-  const preferredOrder = ["text", "answers"];
+  const preferredOrder = ["front", "back"];
   const extraFields = [...fieldSet].filter(
     (key) => !preferredOrder.includes(key),
   );
@@ -58,7 +58,7 @@ export function createCsvFromCards(cards: Card[]) {
       Object.fromEntries(
         headers.map((key) => [
           key,
-          (key === "answers"
+          (key === "back"
             ? serializeLibraryAnswers(card[key])
             : serializeCellValue(card[key])) ?? "",
         ]),
@@ -72,15 +72,15 @@ export function createCsvFromProgress(
   progressData: ProgressMap,
   cards: Card[],
 ) {
-  const headers = ["text", "stage", "review"];
+  const headers = ["front", "stage", "review"];
   return papaparse.unparse(
     cards.map((card) => {
-      const progressEntry = progressData[card.group ?? ""]?.[card.text] || {
+      const progressEntry = progressData[card.group ?? ""]?.[card.front] || {
         stage: 0,
         review: 0,
       };
       return {
-        text: card.text,
+        front: card.front,
         stage: progressEntry.stage,
         review: progressEntry.review,
       };
@@ -97,7 +97,7 @@ export function createCsvFromLibrary(rows: LibraryRow[]) {
     });
   }
 
-  const preferredOrder = ["group", "text", "answers", "stage", "review"];
+  const preferredOrder = ["group", "front", "back", "stage", "review"];
   const headers = [
     ...preferredOrder.filter(
       (key) => key === "stage" || key === "review" || contentFields.has(key),
@@ -115,7 +115,7 @@ export function createCsvFromLibrary(rows: LibraryRow[]) {
       return Object.fromEntries(
         headers.map((key) => [
           key,
-          (key === "answers"
+          (key === "back"
             ? serializeLibraryAnswers(row[key])
             : serializeLibraryCell(row[key])) ?? "",
         ]),
@@ -162,8 +162,8 @@ export function parseLibraryCsv(
   }
 
   const requiredHeaders = targetGroup
-    ? ["text", "answers"]
-    : ["group", "text", "answers"];
+    ? ["front", "back"]
+    : ["group", "front", "back"];
   for (const required of requiredHeaders) {
     if (!headers.includes(required)) {
       throw new Error(
@@ -188,7 +188,7 @@ export function parseLibraryCsv(
       Object.entries(rawRow).map(([key, value]) => {
         if (value === undefined || value === null) return [key, ""];
         if (
-          !["group", "text", "isBuiltIn"].includes(key) &&
+          !["group", "front", "back", "isBuiltIn"].includes(key) &&
           (value.trimStart().startsWith("{") ||
             value.trimStart().startsWith("["))
         ) {
@@ -203,24 +203,23 @@ export function parseLibraryCsv(
     ) as Record<string, unknown>;
     const group =
       targetGroup ?? (typeof row.group === "string" ? row.group : "");
-    const text = typeof row.text === "string" ? row.text : "";
-    if (!group.trim() || !text.trim()) {
-      throw new Error(`CSV row ${index + 2} must include a group and text.`);
+    const front = typeof row.front === "string" ? row.front : "";
+    if (!group.trim() || !front.trim()) {
+      throw new Error(`CSV row ${index + 2} must include a group and front.`);
     }
-    const answers = row.answers;
-    if (typeof answers !== "string" || !answers.trim()) {
-      throw new Error(
-        `CSV row ${index + 2} must include at least one non-empty answer.`,
-      );
+    const back = row.back;
+    if (typeof back !== "string" || !back.trim()) {
+      throw new Error(`CSV row ${index + 2} must include a non-empty back.`);
     }
-    row.answers = answers;
+    row.back = back;
 
-    const card: Card = { group, text };
+    const card: Card = { group, front, back };
     for (const [key, value] of Object.entries(row)) {
       if (
         [
           "group",
-          "text",
+          "front",
+          "back",
           "isBuiltIn",
           "stage",
           "review",
