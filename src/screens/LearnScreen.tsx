@@ -215,7 +215,7 @@ function LearningSessionScreen() {
   );
   return (
     <Stack
-      spacing={3}
+      spacing={1.5}
       sx={(theme) => ({
         height: `calc(100dvh - ${theme.spacing(4)})`,
         minHeight: 0,
@@ -223,64 +223,116 @@ function LearningSessionScreen() {
       })}
     >
       <Stack
-        direction={isLeftHanded ? "row-reverse" : "row"}
-        spacing={1.5}
         component="section"
-        aria-label="Learning progress by stage"
-        sx={{ width: "100%", alignItems: "center" }}
+        aria-label="Learning progress"
+        sx={{ flexShrink: 0 }}
       >
-        <Box
-          role="img"
-          aria-label={progressStages
-            .map(({ label, count }) => `${label}: ${count}`)
-            .join(", ")}
-          sx={{
-            display: "flex",
-            flex: 1,
-            minWidth: 0,
-            gap: 0.5,
-            height: 24,
-            overflow: "hidden",
-            borderRadius: "4px",
-            bgcolor: "action.hover",
-          }}
+        <Stack
+          direction={isLeftHanded ? "row-reverse" : "row"}
+          spacing={1}
+          sx={{ width: "100%", alignItems: "center" }}
         >
-          {progressGroups.map(
-            (group) =>
-              group.count > 0 && (
-                <Box
-                  key={group.color}
-                  sx={{
-                    flexGrow: group.count,
-                    flexBasis: 0,
-                    minWidth: 0,
-                    bgcolor: group.color,
-                    borderRadius: "4px",
-                  }}
-                />
-              ),
-          )}
-          {progressTotal === 0 && <Box sx={{ flex: 1, bgcolor: "divider" }} />}
-        </Box>
-        <IconButton
-          aria-label="Stop learning"
-          color="error"
-          onClick={() => {
-            learning.stopLearningSession();
-            navigate("/");
-          }}
-          sx={{
-            width: 40,
-            height: 40,
-            border: 1,
-            borderColor: "divider",
-            borderRadius: 1,
-          }}
-        >
-          <CloseRounded />
-        </IconButton>
+          <Stack spacing={0} sx={{ flex: 1, minWidth: 0 }}>
+            <Box
+              role="img"
+              aria-label={progressStages
+                .map(({ label, count }) => `${label}: ${count}`)
+                .join(", ")}
+              sx={{
+                display: "flex",
+                width: "100%",
+                minWidth: 0,
+                gap: 0.5,
+                height: 10,
+                overflow: "hidden",
+                borderRadius: 999,
+                bgcolor: "action.hover",
+              }}
+            >
+              {progressGroups.map(
+                (group) =>
+                  group.count > 0 && (
+                    <Box
+                      key={group.color}
+                      sx={{
+                        flexGrow: group.count,
+                        flexBasis: 0,
+                        minWidth: 0,
+                        bgcolor: group.color,
+                        borderRadius: 999,
+                      }}
+                    />
+                  ),
+              )}
+              {progressTotal === 0 && (
+                <Box sx={{ flex: 1, bgcolor: "divider" }} />
+              )}
+            </Box>
+            {progressStages.some((stage) => stage.count > 0) && (
+              <Stack
+                direction="row"
+                spacing={0.75}
+                useFlexGap
+                component="section"
+                aria-label="Progress by stage"
+                sx={{
+                  width: "100%",
+                  minWidth: 0,
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  rowGap: 0,
+                }}
+              >
+                {progressStages
+                  .filter((stage) => stage.count > 0)
+                  .map((stage) => (
+                    <Stack
+                      key={stage.key}
+                      direction="row"
+                      spacing={0.5}
+                      sx={{ alignItems: "center", flex: "0 0 auto" }}
+                    >
+                      <Box
+                        aria-hidden="true"
+                        sx={{
+                          width: 8,
+                          height: 8,
+                          flex: "0 0 auto",
+                          borderRadius: "50%",
+                          bgcolor: stage.color,
+                        }}
+                      />
+                      <Typography
+                        variant="caption"
+                        color="text.secondary"
+                        sx={{ whiteSpace: "nowrap" }}
+                      >
+                        {stage.label}: {stage.count}
+                      </Typography>
+                    </Stack>
+                  ))}
+              </Stack>
+            )}
+          </Stack>
+          <IconButton
+            aria-label="Stop learning"
+            color="error"
+            onClick={() => {
+              learning.stopLearningSession();
+              navigate("/");
+            }}
+            sx={{
+              width: 40,
+              height: 40,
+              border: 1,
+              borderColor: "divider",
+              borderRadius: 1,
+            }}
+          >
+            <CloseRounded />
+          </IconButton>
+        </Stack>
       </Stack>
-
       <Card
         elevation={0}
         sx={(theme) => ({
