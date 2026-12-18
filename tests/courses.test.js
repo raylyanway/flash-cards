@@ -51,9 +51,21 @@ test("courses preserve and organize library data", async (context) => {
       builtInOptions.find((option) => option.key === "numbers").builtInCourseId,
       undefined,
     );
-    assert.deepEqual(library.DEFAULT_COURSES, [
-      { id: "civics", name: "Civics" },
-      { id: "romanian", name: "Romanian" },
+    assert.deepEqual(
+      builtInOptions
+        .filter((option) =>
+          ["Informal Greetings", "Formal Greetings"].includes(option.key),
+        )
+        .map((option) => option.builtInCourseId),
+      ["romanian", "romanian"],
+    );
+    assert.deepEqual(library.BUILT_IN_COURSES, [
+      { id: "civics", name: "Civics", groups: ["civics"] },
+      {
+        id: "romanian",
+        name: "Romanian",
+        groups: ["Informal Greetings", "Formal Greetings"],
+      },
     ]);
 
     await context.test(
@@ -741,7 +753,7 @@ test("courses preserve and organize library data", async (context) => {
           useAppStore.getState().selectedCourseIds,
           selectedCourses,
         );
-        session.setSelectedCourseIds([library.DEFAULT_COURSES[0].id]);
+        session.setSelectedCourseIds([library.BUILT_IN_COURSES[0].id]);
         assert.equal(useAppStore.getState().learningSessionReady, false);
       },
     );
@@ -758,7 +770,7 @@ test("courses preserve and organize library data", async (context) => {
       secondCourse,
     );
     await assert.rejects(
-      library.saveLibraryCourse(library.DEFAULT_COURSES[0].id, "Changed", []),
+      library.saveLibraryCourse(library.BUILT_IN_COURSES[0].id, "Changed", []),
       /cannot be changed/,
     );
     assert.ok(
@@ -773,7 +785,7 @@ test("courses preserve and organize library data", async (context) => {
       false,
     );
     const sharedGroups = library.getCourseGroupKeys(
-      [library.DEFAULT_COURSES[0].id, firstCourse, secondCourse],
+      [library.BUILT_IN_COURSES[0].id, firstCourse, secondCourse],
       await library.getContentOptions(),
       await library.getLibraryCourses(),
       await library.getCourseGroups(),
@@ -823,7 +835,7 @@ test("courses preserve and organize library data", async (context) => {
     await assert.rejects(
       library.createLibraryGroup(
         "Invalid group",
-        library.DEFAULT_COURSES[0].id,
+        library.BUILT_IN_COURSES[0].id,
       ),
       /cannot be changed/,
     );
@@ -893,7 +905,7 @@ test("courses preserve and organize library data", async (context) => {
       false,
     );
     await assert.rejects(
-      library.deleteLibraryCourse(library.DEFAULT_COURSES[0].id),
+      library.deleteLibraryCourse(library.BUILT_IN_COURSES[0].id),
       /cannot be deleted/,
     );
   } finally {

@@ -42,10 +42,26 @@ type BuiltInGroupContent = {
   courseId?: string;
 };
 
-const BUILT_IN_COURSE_BY_FILE: Record<string, string> = {
-  civics_2025_questions: "civics",
-  romanian: "romanian",
-};
+export const BUILT_IN_COURSES = [
+  { id: "civics", name: "Civics", groups: ["civics"] },
+  {
+    id: "romanian",
+    name: "Romanian",
+    groups: ["Informal Greetings", "Formal Greetings"],
+  },
+] as const;
+
+function getBuiltInCourseIdForGroup(group: string) {
+  const matchingCourses = BUILT_IN_COURSES.filter((course) =>
+    course.groups.some((courseGroup) => courseGroup === group),
+  );
+  if (matchingCourses.length > 1) {
+    throw new Error(
+      `Built-in group '${group}' is assigned to multiple courses.`,
+    );
+  }
+  return matchingCourses[0]?.id;
+}
 
 const BUILT_IN_CONTENT_ASSETS = Object.entries(
   import.meta.glob<string>("/content/*", {
@@ -335,11 +351,6 @@ export async function importLibraryRows(
   return progressByGroup;
 }
 
-export const DEFAULT_COURSES = [
-  { id: "civics", name: "Civics" },
-  { id: "romanian", name: "Romanian" },
-] as const;
-
 export const UNASSIGNED_COURSE_ID = "my-groups";
 
 export function getCourseGroupKeys(
@@ -400,7 +411,7 @@ export async function saveLibraryCourse(
   const courseId = id ?? crypto.randomUUID();
   if (
     courseId === UNASSIGNED_COURSE_ID ||
-    DEFAULT_COURSES.some((course) => course.id === courseId)
+    BUILT_IN_COURSES.some((course) => course.id === courseId)
   ) {
     throw new Error("Built-in courses cannot be changed.");
   }
@@ -418,7 +429,7 @@ export async function saveLibraryCourse(
       const courses = await db.courses.toArray();
       if (
         [
-          ...DEFAULT_COURSES,
+          ...BUILT_IN_COURSES,
           { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
           ...courses,
         ].some(
@@ -455,7 +466,7 @@ export async function saveLibraryCourse(
 export async function deleteLibraryCourse(id: string) {
   if (
     id === UNASSIGNED_COURSE_ID ||
-    DEFAULT_COURSES.some((course) => course.id === id)
+    BUILT_IN_COURSES.some((course) => course.id === id)
   ) {
     throw new Error("Built-in courses cannot be deleted.");
   }
@@ -528,11 +539,6 @@ async function loadBuiltInContentByGroup() {
       continue;
     }
 
-    const fileName = filePath
-      .split("/")
-      .pop()!
-      .replace(/\.csv(?:\.gz)?$/i, "");
-    const courseId = BUILT_IN_COURSE_BY_FILE[fileName.toLowerCase()];
     for (const row of rows) {
       if (typeof row.group !== "string" || !row.group.trim()) {
         throw new Error(
@@ -544,6 +550,7 @@ async function loadBuiltInContentByGroup() {
           `Built-in content file '${filePath}' is missing the 'text' column.`,
         );
       }
+      const courseId = getBuiltInCourseIdForGroup(row.group);
       const group = groups.get(row.group) ?? { rows: [], courseId };
       if (group.courseId && courseId && group.courseId !== courseId) {
         throw new Error(

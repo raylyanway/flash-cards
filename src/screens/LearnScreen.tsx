@@ -22,7 +22,7 @@ import { useNavigate } from "react-router-dom";
 import { getStageBadgeColor, StatusBadge } from "../components/StatusBadge";
 import { TimedAlert } from "../components/TimedAlert";
 import {
-  DEFAULT_COURSES,
+  BUILT_IN_COURSES,
   getCourseGroupKeys,
   getCourseGroups,
   getLibraryCourses,
@@ -57,7 +57,7 @@ export function LearnScreen() {
       .then(async ([courses, assignments]) => {
         if (!active) return;
         const availableCourses = new Set([
-          ...DEFAULT_COURSES.map((course) => course.id),
+          ...BUILT_IN_COURSES.map((course) => course.id),
           UNASSIGNED_COURSE_ID,
           ...courses.map((course) => course.id),
         ]);

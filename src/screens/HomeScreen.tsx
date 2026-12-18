@@ -25,7 +25,7 @@ import {
 } from "../components/SearchableDialogParts";
 import { TimedAlert } from "../components/TimedAlert";
 import {
-  DEFAULT_COURSES,
+  BUILT_IN_COURSES,
   getCourseGroupKeys,
   getCourseGroups,
   getGroupOverviewProgress,
@@ -64,7 +64,7 @@ export function HomeScreen() {
 
   const courses = useMemo<LibraryCourse[]>(
     () => [
-      ...DEFAULT_COURSES,
+      ...BUILT_IN_COURSES,
       { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
       ...userCourses,
     ],

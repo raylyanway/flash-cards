@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist, StateStorage } from "zustand/middleware";
 import {
   db,
-  DEFAULT_COURSES,
+  BUILT_IN_COURSES,
   getContentOptions,
   getProgressForGroup,
   initializeGroupContent,
@@ -94,7 +94,7 @@ const DEFAULT_STATE: AppState = {
   learningSessionReady: false,
   currentCard: null,
   currentGroup: DEFAULT_GROUP,
-  selectedCourseIds: [DEFAULT_COURSES[0].id],
+  selectedCourseIds: [BUILT_IN_COURSES[0].id],
   now: Date.now(),
   progress: {},
   theme: DEFAULT_THEME,

@@ -47,7 +47,7 @@ import { TimedAlert } from "../../components/TimedAlert";
 import {
   addLibraryCard,
   createLibraryGroup,
-  DEFAULT_COURSES,
+  BUILT_IN_COURSES,
   deleteLibraryCourse,
   deleteLibraryRows,
   editLibraryCard,
@@ -254,14 +254,14 @@ export function LibraryList() {
     return matches;
   }, [rows, search, selectedGroup, sortOrder]);
   const allCourses: LibraryCourse[] = [
-    ...DEFAULT_COURSES,
+    ...BUILT_IN_COURSES,
     { id: UNASSIGNED_COURSE_ID, name: "My Groups" },
     ...courses,
   ];
   const selectedCourseOption = allCourses.find(
     (course) => course.id === selectedCourse,
   );
-  const builtInCourse = DEFAULT_COURSES.find(
+  const builtInCourse = BUILT_IN_COURSES.find(
     (course) => course.id === selectedCourse,
   );
   const courseForGroup = (group: string) => {
@@ -1724,7 +1724,7 @@ export function LibraryList() {
               {
                 label: "Built-in",
                 courses: filteredCourses.filter((course) =>
-                  DEFAULT_COURSES.some((builtIn) => builtIn.id === course.id),
+                  BUILT_IN_COURSES.some((builtIn) => builtIn.id === course.id),
                 ),
               },
               {
@@ -1732,7 +1732,7 @@ export function LibraryList() {
                 courses: filteredCourses.filter(
                   (course) =>
                     course.id !== UNASSIGNED_COURSE_ID &&
-                    !DEFAULT_COURSES.some(
+                    !BUILT_IN_COURSES.some(
                       (builtIn) => builtIn.id === course.id,
                     ),
                 ),
