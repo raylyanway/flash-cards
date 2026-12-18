@@ -2,8 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist, StateStorage } from "zustand/middleware";
 import {
   db,
-  DEFAULT_CONTENT,
-  DEFAULT_COURSES,
+  BUILT_IN_COURSES,
   getContentOptions,
   getProgressForGroup,
   initializeGroupContent,
@@ -34,7 +33,7 @@ const dbStorage: StateStorage = {
 };
 
 const DEFAULT_THEME: ThemePreference = "system";
-const DEFAULT_GROUP = "body-parts";
+const DEFAULT_GROUP = "civics";
 
 export type AppState = {
   _hasHydrated: boolean;
@@ -51,6 +50,8 @@ export type AppState = {
   isLeftHanded: boolean;
   autoPronounce: boolean;
   autoPronounceAnswer: boolean;
+  textLanguage: string;
+  answerLanguage: string;
   autoMode: boolean;
   reverseCards: boolean;
   reviewIntervals: number[];
@@ -74,6 +75,8 @@ export type AppActions = {
   setIsLeftHanded: (isLeftHanded: boolean) => void;
   setAutoPronounce: (autoPronounce: boolean) => void;
   setAutoPronounceAnswer: (autoPronounceAnswer: boolean) => void;
+  setTextLanguage: (language: string) => void;
+  setAnswerLanguage: (language: string) => void;
   setAutoMode: (autoMode: boolean) => void;
   setReverseCards: (reverseCards: boolean) => void;
   setReviewIntervals: (reviewIntervals: number[]) => void;
@@ -86,18 +89,20 @@ export type AppStore = AppState & AppActions;
 const DEFAULT_STATE: AppState = {
   _hasHydrated: false,
   initialized: false,
-  contentOptions: DEFAULT_CONTENT,
+  contentOptions: [],
   cards: [],
   learningSessionReady: false,
   currentCard: null,
   currentGroup: DEFAULT_GROUP,
-  selectedCourseIds: [DEFAULT_COURSES[0].id],
+  selectedCourseIds: [BUILT_IN_COURSES[0].id],
   now: Date.now(),
   progress: {},
   theme: DEFAULT_THEME,
   isLeftHanded: false,
   autoPronounce: false,
   autoPronounceAnswer: false,
+  textLanguage: "en-US",
+  answerLanguage: "ru-RU",
   autoMode: false,
   reverseCards: false,
   reviewIntervals: DEFAULT_REVIEW_INTERVALS,
@@ -218,6 +223,8 @@ export const useAppStore = create<AppStore>()(
       setAutoPronounce: (autoPronounce) => set({ autoPronounce }),
       setAutoPronounceAnswer: (autoPronounceAnswer) =>
         set({ autoPronounceAnswer }),
+      setTextLanguage: (textLanguage) => set({ textLanguage }),
+      setAnswerLanguage: (answerLanguage) => set({ answerLanguage }),
       setAutoMode: (autoMode) => set({ autoMode }),
       setReverseCards: (reverseCards) => set({ reverseCards }),
       setReviewIntervals: (reviewIntervals) => set({ reviewIntervals }),
@@ -233,6 +240,8 @@ export const useAppStore = create<AppStore>()(
         isLeftHanded: state.isLeftHanded,
         autoPronounce: state.autoPronounce,
         autoPronounceAnswer: state.autoPronounceAnswer,
+        textLanguage: state.textLanguage,
+        answerLanguage: state.answerLanguage,
         autoMode: state.autoMode,
         reverseCards: state.reverseCards,
         reviewIntervals: state.reviewIntervals,

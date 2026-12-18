@@ -14,18 +14,24 @@
 
 ## Library courses
 
-The library organizes cards into groups and groups into courses. Built-in
-courses are configured in `DEFAULT_COURSES` in `src/db.ts`; their group keys
-refer to `DEFAULT_CONTENT`. Built-in course membership cannot be edited.
+The library organizes cards into groups and groups into courses. CSV and
+CSV.GZ files under `content/` that contain a `group` column are loaded as
+built-in content. Each row's `group` value is used as the group name exactly
+as written; files without a `group` column are ignored. Built-in course
+membership is defined by group values in `BUILT_IN_COURSES` in `src/DB.ts` and
+cannot be edited. A course can also include every group from named source files
+(`files`, without `.csv` or `.csv.gz`), and omit specific groups with
+`excludeGroups`. Built-in courses without any discovered groups are hidden.
 
-Custom groups not assigned to a course appear in My Groups. Custom courses can
-be renamed, deleted, and edited to move groups between courses. Deleting a
-course moves its custom groups to My Groups without deleting cards or progress. CSV
+Groups not assigned to a course appear in My Groups. Custom courses can be
+renamed, deleted, and edited to move groups between courses. Deleting a course
+moves its custom groups to My Groups without deleting cards or progress. CSV
 imports into a course create groups there and reject groups that belong to a
 different course.
 
-Custom courses can also include built-in groups. These groups remain in their
-built-in courses, share their existing progress, and never appear in My Groups.
+Custom courses can also include built-in groups. Those groups remain available
+in their default built-in course or in My Groups when no default course is
+assigned, and share their existing progress.
 
 Home lets you select courses for a learning session. Shared groups are studied
 once, and each card keeps its own group's progress. Course selection is saved

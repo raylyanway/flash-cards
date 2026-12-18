@@ -31,6 +31,8 @@ export type LibraryImportRow = {
 export type ContentOption = {
   key: string;
   label: string;
+  isBuiltIn?: boolean;
+  builtInCourseId?: string;
 };
 
 export type LibraryCourse = {
@@ -55,7 +57,6 @@ export type ContentRecord = Card & {
 
 export type ContentMetadata = {
   group: string;
-  displayName?: string;
   importedAt?: number;
   cardOrder?: string[];
 };
