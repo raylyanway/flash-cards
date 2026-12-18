@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createServer } from "vite";
+
+test("speakWord uses the selected Romanian voice", async () => {
+  const vite = await createServer({
+    configFile: false,
+    server: { middlewareMode: true },
+    optimizeDeps: { noDiscovery: true, include: [] },
+    appType: "custom",
+  });
+  const previousWindow = globalThis.window;
+  const previousSpeechSynthesis = globalThis.speechSynthesis;
+  const previousUtterance = globalThis.SpeechSynthesisUtterance;
+  const spoken = [];
+  const voices = [{ lang: "ro-RO" }, { lang: "ru-RU" }, { lang: "en-US" }];
+  const speechSynthesis = {
+    speaking: false,
+    pending: false,
+    getVoices: () => voices,
+    cancel() {},
+    speak: (utterance) => spoken.push(utterance),
+  };
+
+  globalThis.window = { speechSynthesis };
+  globalThis.speechSynthesis = speechSynthesis;
+  globalThis.SpeechSynthesisUtterance = class {
+    constructor(text) {
+      this.text = text;
+    }
+  };
+
+  try {
+    const { speakWord } = await vite.ssrLoadModule("/src/utils/speech.ts");
+    speakWord("Bună ziua", "ro-RO");
+    assert.equal(spoken[0].lang, "ro-RO");
+    assert.equal(spoken[0].voice, voices[0]);
+
+    speakWord("ţară", "ro-RO");
+    assert.equal(spoken[1].lang, "ro-RO");
+  } finally {
+    await vite.close();
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+    if (previousSpeechSynthesis === undefined) {
+      delete globalThis.speechSynthesis;
+    } else {
+      globalThis.speechSynthesis = previousSpeechSynthesis;
+    }
+    if (previousUtterance === undefined) {
+      delete globalThis.SpeechSynthesisUtterance;
+    } else {
+      globalThis.SpeechSynthesisUtterance = previousUtterance;
+    }
+  }
+});

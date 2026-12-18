@@ -151,6 +151,7 @@ function formatExtraDetails(row: LibraryRow) {
 export function LibraryList() {
   const progress = useAppStore((state) => state.progress);
   const reviewIntervals = useAppStore((state) => state.reviewIntervals);
+  const textLanguage = useAppStore((state) => state.textLanguage);
   const contentOptions = useAppStore((state) => state.contentOptions);
   const currentGroup = useAppStore((state) => state.currentGroup);
   const loadGroupData = useAppStore((state) => state.loadGroupData);
@@ -337,7 +338,7 @@ export function LibraryList() {
     }
     speakingRowRef.current = rowKey;
     setSpeakingRow(rowKey);
-    speakWord(row.content.text, () => {
+    speakWord(row.content.text, textLanguage, () => {
       if (speechId === speechIdRef.current) {
         speakingRowRef.current = null;
         setSpeakingRow(null);

@@ -55,10 +55,10 @@ export function useLearningSession({
     setIsSpeaking(false);
   }, []);
 
-  const startSpeaking = useCallback((text: string) => {
+  const startSpeaking = useCallback((text: string, language: string) => {
     const speechId = ++speechIdRef.current;
     setIsSpeaking(true);
-    speakWord(text, () => {
+    speakWord(text, language, () => {
       if (speechId === speechIdRef.current) setIsSpeaking(false);
     });
   }, []);
@@ -81,8 +81,11 @@ export function useLearningSession({
       pronunciationTimerRef.current = window.setTimeout(() => {
         pronunciationTimerRef.current = null;
         if (sessionActiveRef.current) {
+          const state = useAppStore.getState();
+          const sides = getCardSides(nextCard, state.reverseCards);
           startSpeaking(
-            getCardSides(nextCard, useAppStore.getState().reverseCards).prompt,
+            sides.prompt,
+            state.reverseCards ? state.answerLanguage : state.textLanguage,
           );
         }
       }, AUTO_PRONOUNCE_DELAY);
@@ -130,17 +133,23 @@ export function useLearningSession({
       stopSpeaking();
       return;
     }
+    const state = useAppStore.getState();
+    const sides = getCardSides(currentCard, state.reverseCards);
     startSpeaking(
-      getCardSides(currentCard, useAppStore.getState().reverseCards).prompt,
+      sides.prompt,
+      state.reverseCards ? state.answerLanguage : state.textLanguage,
     );
   };
 
   const revealAnswer = () => {
     stopSpeaking();
     setAnswerRevealed(true);
-    if (currentCard && useAppStore.getState().autoPronounceAnswer) {
+    const state = useAppStore.getState();
+    if (currentCard && state.autoPronounceAnswer) {
+      const sides = getCardSides(currentCard, state.reverseCards);
       startSpeaking(
-        getCardSides(currentCard, useAppStore.getState().reverseCards).answer,
+        sides.answer,
+        state.reverseCards ? state.textLanguage : state.answerLanguage,
       );
     }
   };

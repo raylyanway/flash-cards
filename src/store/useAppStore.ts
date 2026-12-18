@@ -51,6 +51,8 @@ export type AppState = {
   isLeftHanded: boolean;
   autoPronounce: boolean;
   autoPronounceAnswer: boolean;
+  textLanguage: string;
+  answerLanguage: string;
   autoMode: boolean;
   reverseCards: boolean;
   reviewIntervals: number[];
@@ -74,6 +76,8 @@ export type AppActions = {
   setIsLeftHanded: (isLeftHanded: boolean) => void;
   setAutoPronounce: (autoPronounce: boolean) => void;
   setAutoPronounceAnswer: (autoPronounceAnswer: boolean) => void;
+  setTextLanguage: (language: string) => void;
+  setAnswerLanguage: (language: string) => void;
   setAutoMode: (autoMode: boolean) => void;
   setReverseCards: (reverseCards: boolean) => void;
   setReviewIntervals: (reviewIntervals: number[]) => void;
@@ -98,6 +102,8 @@ const DEFAULT_STATE: AppState = {
   isLeftHanded: false,
   autoPronounce: false,
   autoPronounceAnswer: false,
+  textLanguage: "en-US",
+  answerLanguage: "ru-RU",
   autoMode: false,
   reverseCards: false,
   reviewIntervals: DEFAULT_REVIEW_INTERVALS,
@@ -218,6 +224,8 @@ export const useAppStore = create<AppStore>()(
       setAutoPronounce: (autoPronounce) => set({ autoPronounce }),
       setAutoPronounceAnswer: (autoPronounceAnswer) =>
         set({ autoPronounceAnswer }),
+      setTextLanguage: (textLanguage) => set({ textLanguage }),
+      setAnswerLanguage: (answerLanguage) => set({ answerLanguage }),
       setAutoMode: (autoMode) => set({ autoMode }),
       setReverseCards: (reverseCards) => set({ reverseCards }),
       setReviewIntervals: (reviewIntervals) => set({ reviewIntervals }),
@@ -233,6 +241,8 @@ export const useAppStore = create<AppStore>()(
         isLeftHanded: state.isLeftHanded,
         autoPronounce: state.autoPronounce,
         autoPronounceAnswer: state.autoPronounceAnswer,
+        textLanguage: state.textLanguage,
+        answerLanguage: state.answerLanguage,
         autoMode: state.autoMode,
         reverseCards: state.reverseCards,
         reviewIntervals: state.reviewIntervals,

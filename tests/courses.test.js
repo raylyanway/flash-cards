@@ -445,6 +445,8 @@ test("courses preserve and organize library data", async (context) => {
             autoMode: false,
             autoPronounce: false,
             autoPronounceAnswer: true,
+            textLanguage: "en-US",
+            answerLanguage: "ru-RU",
             currentGroup: "first",
             currentCard: null,
             cards: [
@@ -534,8 +536,8 @@ test("courses preserve and organize library data", async (context) => {
             session.revealAnswer();
           });
           assert.equal(spoken[1].text, "hello");
-          assert.equal(spoken[1].lang, "en-US");
-          assert.equal(spoken[1].voice, voices[0]);
+          assert.equal(spoken[1].lang, "ru-RU");
+          assert.equal(spoken[1].voice, voices[1]);
           await act(async () => {
             spoken[1].onend();
           });
@@ -547,6 +549,18 @@ test("courses preserve and organize library data", async (context) => {
             session.stopLearningSession();
           });
           assert.equal(timers.size, 0);
+          await act(async () => {
+            useAppStore.setState({ reverseCards: true });
+            session.pronounceCurrentCard();
+          });
+          assert.equal(spoken[2].text, "hello");
+          assert.equal(spoken[2].lang, "ru-RU");
+          await act(async () => {
+            spoken[2].onend();
+            session.revealAnswer();
+          });
+          assert.equal(spoken[3].text, "same");
+          assert.equal(spoken[3].lang, "en-US");
         } finally {
           if (root)
             await act(async () => {

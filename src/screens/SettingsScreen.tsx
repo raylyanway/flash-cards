@@ -5,6 +5,7 @@ import {
   DevicesRounded,
   LightModeRounded,
   PaletteRounded,
+  RecordVoiceOverRounded,
   RestartAltRounded,
   SettingsRounded,
   StorageRounded,
@@ -12,6 +13,7 @@ import {
 
 import {
   Box,
+  Autocomplete,
   Button,
   Dialog,
   DialogActions,
@@ -26,7 +28,7 @@ import {
   Typography,
 } from "@mui/material";
 import { useColorScheme } from "@mui/material/styles";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { PageHeader } from "../components/PageHeader";
 import { ScrollFadeDialogContent } from "../components/SearchableDialogParts";
 import { TimedAlert } from "../components/TimedAlert";
@@ -44,6 +46,41 @@ const INTERVAL_UNITS = [
 
 type IntervalUnit = (typeof INTERVAL_UNITS)[number]["value"];
 type IntervalDraft = { value: string; unit: IntervalUnit };
+
+const speechLanguageNames = new Intl.DisplayNames(["en"], {
+  type: "language",
+});
+
+function getSpeechLanguageLabel(language: string) {
+  const name = speechLanguageNames.of(language);
+  return name ? `${name} (${language})` : language;
+}
+
+function SpeechLanguagePicker({
+  label,
+  language,
+  options,
+  onChange,
+}: {
+  label: string;
+  language: string;
+  options: string[];
+  onChange: (language: string) => void;
+}) {
+  return (
+    <Autocomplete
+      options={options}
+      value={language}
+      getOptionLabel={getSpeechLanguageLabel}
+      onChange={(_, selected) => {
+        if (selected) onChange(selected);
+      }}
+      renderInput={(params) => (
+        <TextField {...params} size="small" label={label} />
+      )}
+    />
+  );
+}
 
 function makeIntervalDraft(intervals: readonly number[]): IntervalDraft[] {
   return intervals.map((interval) => {
@@ -109,6 +146,10 @@ export function SettingsScreen() {
   const setAutoPronounceAnswer = useAppStore(
     (state) => state.setAutoPronounceAnswer,
   );
+  const textLanguage = useAppStore((state) => state.textLanguage);
+  const setTextLanguage = useAppStore((state) => state.setTextLanguage);
+  const answerLanguage = useAppStore((state) => state.answerLanguage);
+  const setAnswerLanguage = useAppStore((state) => state.setAnswerLanguage);
   const autoMode = useAppStore((state) => state.autoMode);
   const setAutoMode = useAppStore((state) => state.setAutoMode);
   const reverseCards = useAppStore((state) => state.reverseCards);
@@ -122,6 +163,53 @@ export function SettingsScreen() {
     severity: "success" | "error";
     message: string;
   } | null>(null);
+  const [availableVoiceLanguages, setAvailableVoiceLanguages] = useState<
+    string[]
+  >([]);
+
+  useEffect(() => {
+    if (!("speechSynthesis" in window)) return;
+    const updateVoiceLanguages = () => {
+      setAvailableVoiceLanguages(
+        Array.from(
+          new Set(
+            window.speechSynthesis
+              .getVoices()
+              .map((voice) => voice.lang)
+              .filter(Boolean),
+          ),
+        ),
+      );
+    };
+    updateVoiceLanguages();
+    window.speechSynthesis.addEventListener(
+      "voiceschanged",
+      updateVoiceLanguages,
+    );
+    return () =>
+      window.speechSynthesis.removeEventListener(
+        "voiceschanged",
+        updateVoiceLanguages,
+      );
+  }, []);
+
+  const speechLanguageOptions = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          "en-US",
+          "ru-RU",
+          textLanguage,
+          answerLanguage,
+          ...availableVoiceLanguages,
+        ]),
+      ).sort((first, second) =>
+        getSpeechLanguageLabel(first).localeCompare(
+          getSpeechLanguageLabel(second),
+        ),
+      ),
+    [answerLanguage, availableVoiceLanguages, textLanguage],
+  );
 
   useEffect(() => {
     try {
@@ -268,6 +356,26 @@ export function SettingsScreen() {
                 />
               }
               label="Automatically change cards"
+            />
+          </Stack>
+        </SettingsSection>
+        <SettingsSection title="Speech" icon={<RecordVoiceOverRounded />}>
+          <Stack spacing={2} sx={{ maxWidth: 520 }}>
+            <Typography variant="body2" color="text.secondary">
+              Choose the voice language for card text and answers separately.
+              Available choices depend on the voices installed on this device.
+            </Typography>
+            <SpeechLanguagePicker
+              label="Text language"
+              language={textLanguage}
+              options={speechLanguageOptions}
+              onChange={setTextLanguage}
+            />
+            <SpeechLanguagePicker
+              label="Answer language"
+              language={answerLanguage}
+              options={speechLanguageOptions}
+              onChange={setAnswerLanguage}
             />
           </Stack>
         </SettingsSection>
