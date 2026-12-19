@@ -6,11 +6,7 @@ export default defineConfig({
     include: ["tests/**/*.test.{js,ts}"],
     coverage: {
       provider: "v8",
-      include: [
-        "src/utils/cardProgress.ts",
-        "src/utils/csv.ts",
-        "src/utils/speech.ts",
-      ],
+      include: ["src/**/*.{ts,tsx}"],
       reporter: ["text", "html", "json-summary"],
       thresholds: {
         lines: 90,

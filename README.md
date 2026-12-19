@@ -1,7 +1,7 @@
-![Core utility test coverage](./coverage-badge.svg)
+![Application test coverage](./coverage-badge.svg)
 
 Run `npm test` to run the full Vitest suite. Run `npm run test:coverage` to
-check coverage thresholds and refresh the locally generated badge.
+check app-wide coverage thresholds and refresh the badge.
 
 - [ ] check if it possible to send some data in google services
 - [ ] compress app if needed
