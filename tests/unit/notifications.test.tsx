@@ -51,7 +51,6 @@ function NotificationControls() {
       },
       "Show default",
     ),
-    createElement("button", { onClick: () => close("first") }, "Close first"),
     createElement("button", { onClick: () => close("second") }, "Close second"),
     createElement("output", null, actionCalled ? "action called" : ""),
   );
@@ -97,6 +96,11 @@ test("notifications deduplicate, queue, run actions, and close", async () => {
 
   await clickControl("Show first");
   expect(document.body.textContent).toContain("First notification");
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await act(async () => container.querySelector("output")?.click());
+  expect(document.body.textContent).toContain("First notification");
   await clickControl("Show duplicate");
   expect(document.body.textContent).not.toContain("Duplicate notification");
   await clickControl("Show second");
@@ -109,7 +113,11 @@ test("notifications deduplicate, queue, run actions, and close", async () => {
   await act(async () => undo?.click());
   expect(container.textContent).toContain("action called");
 
-  await clickControl("Close first");
+  const closeFirst = document.body.querySelector<HTMLButtonElement>(
+    'button[aria-label="Close"]',
+  );
+  expect(closeFirst).toBeDefined();
+  await act(async () => closeFirst?.click());
   expect(document.body.textContent).not.toContain("First notification");
   expect(document.body.textContent).toContain("Second notification");
 

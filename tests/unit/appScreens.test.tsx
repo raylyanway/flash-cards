@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { cwd } from "node:process";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -82,7 +83,7 @@ describe("app screens", () => {
             ? input.href
             : input.url;
       if (url.startsWith("/content/")) {
-        const file = await readFile(resolve(process.cwd(), url.slice(1)));
+        const file = await readFile(resolve(cwd(), url.slice(1)));
         return new Response(file, {
           headers: {
             "content-type": url.endsWith(".gz")
@@ -779,11 +780,10 @@ describe("app screens", () => {
       document.body.querySelectorAll("button"),
     ).find((button) => button.textContent?.trim() === "Mark as mastered");
     expect(confirmMastered).toBeDefined();
-    await act(async () => {
-      asHTMLElement(confirmMastered)?.click();
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    await act(async () => asHTMLElement(confirmMastered)?.click());
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("1 card marked as mastered");
     });
-    expect(container.textContent).toContain("1 card marked as mastered");
 
     const backToGroups = container.querySelector(
       'button[aria-label="Back to groups"]',

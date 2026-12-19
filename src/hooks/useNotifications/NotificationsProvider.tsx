@@ -52,7 +52,7 @@ function Notification({
   }, [open, notificationKey, close, duration]);
 
   const handleClose = React.useCallback(
-    (event: unknown, reason?: CloseReason | SnackbarCloseReason) => {
+    (_event: unknown, reason?: CloseReason | SnackbarCloseReason) => {
       if (reason === "clickaway") {
         return;
       }

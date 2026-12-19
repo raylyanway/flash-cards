@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { cwd } from "node:process";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import {
   addLibraryCard,
@@ -24,7 +25,7 @@ describe("app store actions", () => {
             : input.url;
       const path = new URL(requestUrl, window.location.origin).pathname;
       if (path.startsWith("/content/")) {
-        const file = await readFile(resolve(process.cwd(), path.slice(1)));
+        const file = await readFile(resolve(cwd(), path.slice(1)));
         return new Response(file, {
           headers: {
             "content-type": path.endsWith(".gz")
