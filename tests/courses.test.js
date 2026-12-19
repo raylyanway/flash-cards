@@ -4,14 +4,22 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
-import test from "node:test";
 import { act, createElement, useCallback, useState } from "react";
 import { createServer } from "vite";
+import { test } from "vitest";
 
-test("courses preserve and organize library data", async (context) => {
+async function runScenario(name, callback) {
+  try {
+    await callback();
+  } catch (cause) {
+    throw new Error(`Integration scenario "${name}" failed`, { cause });
+  }
+}
+
+test("courses preserve and organize library data", async () => {
   const vite = await createServer({
     configFile: false,
-    server: { middlewareMode: true },
+    server: { middlewareMode: true, hmr: false },
     optimizeDeps: { noDiscovery: true, include: [] },
     appType: "custom",
   });
@@ -117,7 +125,7 @@ test("courses preserve and organize library data", async (context) => {
       undefined,
     );
 
-    await context.test(
+    await runScenario(
       "scroll highlights track delayed content and page scrolling",
       async () => {
         const { usePageScrollFades, useScrollFades } = await vite.ssrLoadModule(
@@ -220,7 +228,7 @@ test("courses preserve and organize library data", async (context) => {
         }
       },
     );
-    await context.test(
+    await runScenario(
       "course search header handles keyboard dismissal",
       async () => {
         const originalWindow = globalThis.window;
@@ -328,7 +336,7 @@ test("courses preserve and organize library data", async (context) => {
         }
       },
     );
-    await context.test(
+    await runScenario(
       "scroll highlights follow the available content",
       async () => {
         const { getScrollEdges } = await vite.ssrLoadModule(
@@ -360,7 +368,7 @@ test("courses preserve and organize library data", async (context) => {
         );
       },
     );
-    await context.test(
+    await runScenario(
       "alerts close after five seconds or by button",
       async () => {
         const originalWindow = globalThis.window;
@@ -457,7 +465,7 @@ test("courses preserve and organize library data", async (context) => {
         }
       },
     );
-    await context.test(
+    await runScenario(
       "sessions distinguish identical words across groups",
       async () => {
         const {
@@ -488,7 +496,7 @@ test("courses preserve and organize library data", async (context) => {
         assert.equal(counts[5], 1);
       },
     );
-    await context.test(
+    await runScenario(
       "auto mode reveals and grades cards without interaction",
       async () => {
         const originalWindow = globalThis.window;
@@ -684,41 +692,38 @@ test("courses preserve and organize library data", async (context) => {
         }
       },
     );
-    await context.test(
-      "course progress is weighted by card count",
-      async () => {
-        const { getLibraryProgress, MASTERED_STAGE } = await vite.ssrLoadModule(
-          "/src/utils/cardProgress.ts",
-        );
-        const rows = [
-          { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
-          { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
-          { content: { group: "second" }, progress: { stage: 0 } },
-        ];
-        assert.deepEqual(
-          getLibraryProgress(
-            ["first", "second", "unopened"],
-            rows,
-            { unopened: 4 },
-            ["unopened"],
-          ),
-          {
-            count: 7,
-            averageStage: (MASTERED_STAGE * 2) / 7,
-            progressPercent: 28,
-          },
-        );
-        assert.equal(
-          getLibraryProgress(["unopened"], rows, {}, ["unopened"]),
-          undefined,
-        );
-        assert.deepEqual(getLibraryProgress([], rows, {}, []), {
-          count: 0,
-          averageStage: 0,
-          progressPercent: 0,
-        });
-      },
-    );
+    await runScenario("course progress is weighted by card count", async () => {
+      const { getLibraryProgress, MASTERED_STAGE } = await vite.ssrLoadModule(
+        "/src/utils/cardProgress.ts",
+      );
+      const rows = [
+        { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
+        { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
+        { content: { group: "second" }, progress: { stage: 0 } },
+      ];
+      assert.deepEqual(
+        getLibraryProgress(
+          ["first", "second", "unopened"],
+          rows,
+          { unopened: 4 },
+          ["unopened"],
+        ),
+        {
+          count: 7,
+          averageStage: (MASTERED_STAGE * 2) / 7,
+          progressPercent: 28,
+        },
+      );
+      assert.equal(
+        getLibraryProgress(["unopened"], rows, {}, ["unopened"]),
+        undefined,
+      );
+      assert.deepEqual(getLibraryProgress([], rows, {}, []), {
+        count: 0,
+        averageStage: 0,
+        progressPercent: 0,
+      });
+    });
     assert.equal(library.db.verno, 1);
     await library.db.library.add({
       group: "Legacy",
@@ -761,7 +766,7 @@ test("courses preserve and organize library data", async (context) => {
           entry.group === "New group" && entry.courseId === firstCourse,
       ),
     );
-    await context.test(
+    await runScenario(
       "learning loads unique groups and saves their progress independently",
       async () => {
         await library.addLibraryCard("New group", "hello", "another answer");
@@ -962,4 +967,4 @@ test("courses preserve and organize library data", async (context) => {
     await vite.close();
     globalThis.fetch = originalFetch;
   }
-});
+}, 30_000);

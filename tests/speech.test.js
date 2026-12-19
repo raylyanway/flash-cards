@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import test from "node:test";
 import { createServer } from "vite";
+import { test } from "vitest";
 
 test("speakWord uses the selected Romanian voice", async () => {
   const vite = await createServer({
     configFile: false,
-    server: { middlewareMode: true },
+    server: { middlewareMode: true, hmr: false },
     optimizeDeps: { noDiscovery: true, include: [] },
     appType: "custom",
   });
