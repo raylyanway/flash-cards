@@ -1,6 +1,4 @@
 {
-  // Extentions (copy/past to search bar):
-  // fongandrew.css-class-autocomplete dbaeumer.vscode-eslint esbenp.prettier-vscode mhutchie.git-graph openai.chatgpt
   "git.confirmSync": false,
   "git.autofetch": true,
 
