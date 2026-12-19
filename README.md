@@ -2,6 +2,11 @@
 
 A browser-based flash-card app for organizing study material and tracking progress.
 
+[![Type-check](https://github.com/raylyanway/flash-cards/actions/workflows/typecheck.yml/badge.svg?branch=master)](https://github.com/raylyanway/flash-cards/actions/workflows/typecheck.yml)
+[![Lint](https://github.com/raylyanway/flash-cards/actions/workflows/lint.yml/badge.svg?branch=master)](https://github.com/raylyanway/flash-cards/actions/workflows/lint.yml)
+[![Format](https://github.com/raylyanway/flash-cards/actions/workflows/format.yml/badge.svg?branch=master)](https://github.com/raylyanway/flash-cards/actions/workflows/format.yml)
+[![Tests](https://github.com/raylyanway/flash-cards/actions/workflows/tests.yml/badge.svg?branch=master)](https://github.com/raylyanway/flash-cards/actions/workflows/tests.yml)
+[![Build](https://github.com/raylyanway/flash-cards/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/raylyanway/flash-cards/actions/workflows/build.yml)
 ![Application test coverage](./coverage-badge.svg)
 
 ## Features
