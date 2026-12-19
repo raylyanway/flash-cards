@@ -5,7 +5,13 @@ import { fileURLToPath } from "node:url";
 import { Window } from "happy-dom";
 import assert from "node:assert/strict";
 import { act, createElement, useCallback, useState } from "react";
-import { createServer } from "vite";
+import * as library from "../src/db.ts";
+import { SearchableDialogHeader } from "../src/components/SearchableDialogParts.tsx";
+import { TimedAlert } from "../src/components/TimedAlert.tsx";
+import * as scrollFades from "../src/hooks/useScrollFades.ts";
+import { useLearningSession } from "../src/hooks/useLearningSession.ts";
+import * as cardProgress from "../src/utils/cardProgress.ts";
+import { useAppStore } from "../src/store/useAppStore.ts";
 import { test } from "vitest";
 
 async function runScenario(name, callback) {
@@ -17,13 +23,6 @@ async function runScenario(name, callback) {
 }
 
 test("courses preserve and organize library data", async () => {
-  const vite = await createServer({
-    configFile: false,
-    server: { middlewareMode: true, hmr: false },
-    optimizeDeps: { noDiscovery: true, include: [] },
-    appType: "custom",
-  });
-  const library = await vite.ssrLoadModule("/src/db.ts");
   const originalFetch = globalThis.fetch;
   const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   globalThis.fetch = async (input, init) => {
@@ -128,9 +127,7 @@ test("courses preserve and organize library data", async () => {
     await runScenario(
       "scroll highlights track delayed content and page scrolling",
       async () => {
-        const { usePageScrollFades, useScrollFades } = await vite.ssrLoadModule(
-          "/src/hooks/useScrollFades.ts",
-        );
+        const { usePageScrollFades, useScrollFades } = scrollFades;
         const originalWindow = globalThis.window;
         const originalDocument = globalThis.document;
         const originalObserver = globalThis.ResizeObserver;
@@ -240,9 +237,6 @@ test("courses preserve and organize library data", async () => {
         globalThis.IS_REACT_ACT_ENVIRONMENT = true;
         let root;
         try {
-          const { SearchableDialogHeader } = await vite.ssrLoadModule(
-            "/src/components/SearchableDialogParts.tsx",
-          );
           const { createRoot } = await import("react-dom/client");
           const { CacheProvider } = await import("@emotion/react");
           const { default: createCache } = await import("@emotion/cache");
@@ -339,9 +333,7 @@ test("courses preserve and organize library data", async () => {
     await runScenario(
       "scroll highlights follow the available content",
       async () => {
-        const { getScrollEdges } = await vite.ssrLoadModule(
-          "/src/hooks/useScrollFades.ts",
-        );
+        const { getScrollEdges } = scrollFades;
         assert.deepEqual(
           getScrollEdges({ scrollHeight: 100, clientHeight: 20, scrollTop: 0 }),
           { top: false, bottom: true },
@@ -396,9 +388,6 @@ test("courses preserve and organize library data", async () => {
         };
         let root;
         try {
-          const { TimedAlert } = await vite.ssrLoadModule(
-            "/src/components/TimedAlert.tsx",
-          );
           const { createRoot } = await import("react-dom/client");
           const { CacheProvider } = await import("@emotion/react");
           const { default: createCache } = await import("@emotion/cache");
@@ -472,7 +461,7 @@ test("courses preserve and organize library data", async () => {
           countSessionStages,
           getNextSessionCard,
           getSessionNextDueTimestamp,
-        } = await vite.ssrLoadModule("/src/utils/cardProgress.ts");
+        } = cardProgress;
         const cards = [
           { group: "first", front: "same" },
           { group: "second", front: "same" },
@@ -541,15 +530,7 @@ test("courses preserve and organize library data", async () => {
         let root;
         let previousState;
         try {
-          const { useAppStore } = await vite.ssrLoadModule(
-            "/src/store/useAppStore.ts",
-          );
-          const { useLearningSession } = await vite.ssrLoadModule(
-            "/src/hooks/useLearningSession.ts",
-          );
-          const { getSessionNextDueTimestamp } = await vite.ssrLoadModule(
-            "/src/utils/cardProgress.ts",
-          );
+          const { getSessionNextDueTimestamp } = cardProgress;
           const { createRoot } = await import("react-dom/client");
           previousState = useAppStore.getState();
           useAppStore.setState({
@@ -678,9 +659,6 @@ test("courses preserve and organize library data", async () => {
               root.unmount();
             });
           if (previousState) {
-            const { useAppStore } = await vite.ssrLoadModule(
-              "/src/store/useAppStore.ts",
-            );
             useAppStore.setState(previousState, true);
           }
           globalThis.window = originalWindow;
@@ -693,9 +671,7 @@ test("courses preserve and organize library data", async () => {
       },
     );
     await runScenario("course progress is weighted by card count", async () => {
-      const { getLibraryProgress, MASTERED_STAGE } = await vite.ssrLoadModule(
-        "/src/utils/cardProgress.ts",
-      );
+      const { getLibraryProgress, MASTERED_STAGE } = cardProgress;
       const rows = [
         { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
         { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
@@ -770,9 +746,6 @@ test("courses preserve and organize library data", async () => {
       "learning loads unique groups and saves their progress independently",
       async () => {
         await library.addLibraryCard("New group", "hello", "another answer");
-        const { useAppStore } = await vite.ssrLoadModule(
-          "/src/store/useAppStore.ts",
-        );
         await useAppStore
           .getState()
           .loadLearningGroups(["Legacy", "New group", "Legacy"]);
@@ -964,7 +937,6 @@ test("courses preserve and organize library data", async () => {
     );
   } finally {
     await library.db.delete();
-    await vite.close();
     globalThis.fetch = originalFetch;
   }
 }, 30_000);
