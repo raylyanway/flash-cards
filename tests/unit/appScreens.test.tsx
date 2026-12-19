@@ -780,11 +780,10 @@ describe("app screens", () => {
       document.body.querySelectorAll("button"),
     ).find((button) => button.textContent?.trim() === "Mark as mastered");
     expect(confirmMastered).toBeDefined();
-    await act(async () => {
-      asHTMLElement(confirmMastered)?.click();
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    await act(async () => asHTMLElement(confirmMastered)?.click());
+    await vi.waitFor(() => {
+      expect(container.textContent).toContain("1 card marked as mastered");
     });
-    expect(container.textContent).toContain("1 card marked as mastered");
 
     const backToGroups = container.querySelector(
       'button[aria-label="Back to groups"]',
