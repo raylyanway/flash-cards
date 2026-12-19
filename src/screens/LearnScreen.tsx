@@ -531,8 +531,6 @@ function LearningSessionScreen() {
                 lineHeight: 1.15,
                 overflowWrap: "anywhere",
                 flexShrink: 0,
-                pt:
-                  showHints && currentCard?.hint && !reverseCards ? "0.8em" : 0,
               }}
             >
               {cardSides?.prompt
