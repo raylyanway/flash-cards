@@ -327,6 +327,7 @@ function LearningSessionScreen() {
                   minWidth: 0,
                   flexWrap: "wrap",
                   alignItems: "center",
+                  justifyContent: "center",
                   rowGap: 0,
                 }}
               >
