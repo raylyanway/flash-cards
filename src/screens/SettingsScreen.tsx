@@ -344,7 +344,7 @@ export function SettingsScreen() {
                   onChange={(event) => setAutoPronounce(event.target.checked)}
                 />
               }
-              label="Automatically pronounce new cards"
+              label="Automatically pronounce front"
             />
             <FormControlLabel
               labelPlacement="start"
@@ -357,7 +357,7 @@ export function SettingsScreen() {
                   }
                 />
               }
-              label="Automatically pronounce answers"
+              label="Automatically pronounce back"
             />
             <FormControlLabel
               labelPlacement="start"
