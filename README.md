@@ -1,3 +1,7 @@
+![Core utility test coverage](./coverage-badge.svg)
+
+Run `npm run test:coverage` to run Vitest and refresh the locally generated badge.
+
 - [ ] check if it possible to send some data in google services
 - [ ] compress app if needed
 - [ ] think about redesign

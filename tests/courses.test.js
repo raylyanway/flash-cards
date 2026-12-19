@@ -41,6 +41,12 @@ test("courses preserve and organize library data", async (context) => {
         ["numbers", "numbers"],
         ["Informal Greetings", "Informal Greetings"],
         ["Formal Greetings", "Formal Greetings"],
+        ["Exchanging Greetings", "Exchanging Greetings"],
+        ["Introducing Yourself Informally", "Introducing Yourself Informally"],
+        ["Introducing Yourself Formally", "Introducing Yourself Formally"],
+        ["Introducing Other People", "Introducing Other People"],
+        ["Real Life Greetings", "Real Life Greetings"],
+        ["Real Life Introducing", "Real Life Introducing"],
       ],
     );
     assert.equal(
@@ -54,10 +60,19 @@ test("courses preserve and organize library data", async (context) => {
     assert.deepEqual(
       builtInOptions
         .filter((option) =>
-          ["Informal Greetings", "Formal Greetings"].includes(option.key),
+          [
+            "Informal Greetings",
+            "Formal Greetings",
+            "Exchanging Greetings",
+            "Introducing Yourself Informally",
+            "Introducing Yourself Formally",
+            "Introducing Other People",
+            "Real Life Greetings",
+            "Real Life Introducing",
+          ].includes(option.key),
         )
         .map((option) => option.builtInCourseId),
-      ["romanian", "romanian"],
+      Array(8).fill("romanian"),
     );
     assert.deepEqual(library.BUILT_IN_COURSES, [
       { id: "civics", name: "Civics", groups: ["civics"] },
