@@ -3,6 +3,7 @@ export type ThemePreference = "system" | "light" | "dark";
 export type Card = {
   front: string;
   back?: string;
+  hint?: Record<string, string>;
   group?: string;
   [key: string]: unknown;
 };
@@ -67,7 +68,7 @@ export type SettingRecord = {
 };
 
 export interface ParsedRow {
-  [key: string]: string | string[];
+  [key: string]: unknown;
 }
 
 export interface ParseOptions {

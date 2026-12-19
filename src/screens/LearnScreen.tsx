@@ -31,6 +31,7 @@ import {
 import { useLearningSession } from "../hooks/useLearningSession";
 import { useScrollFades } from "../hooks/useScrollFades";
 import { useAppStore } from "../store/useAppStore";
+import type { Card as CardData } from "../types";
 import {
   countSessionStages,
   formatReviewWait,
@@ -124,6 +125,52 @@ export function LearnScreen() {
     );
   }
   return <LearningSessionScreen />;
+}
+
+function renderPromptWithHints(card: CardData | null, prompt: string) {
+  if (!card?.hint) return prompt;
+  let wordIndex = 0;
+  const tokens = prompt.match(/\S+\s*/g) ?? [prompt];
+  return tokens.map((token, index) => {
+    const word = token.match(/\S+/)?.[0] ?? "";
+    const trailingSpace = token.slice(word.length);
+    const hint = card.hint?.[String(wordIndex)];
+    wordIndex += 1;
+    return (
+      <Box component="span" key={`${wordIndex}-${index}`}>
+        {hint ? (
+          <Box
+            component="span"
+            sx={{
+              display: "inline-flex",
+              flexDirection: "column",
+              alignItems: "center",
+              verticalAlign: "bottom",
+              mx: "0.08em",
+            }}
+          >
+            <Box
+              component="span"
+              sx={{
+                fontSize: "0.42em",
+                lineHeight: 1,
+                fontWeight: 600,
+                color: "text.secondary",
+                whiteSpace: "nowrap",
+                mb: "0.15em",
+              }}
+            >
+              {hint}
+            </Box>
+            <Box component="span">{word}</Box>
+          </Box>
+        ) : (
+          word
+        )}
+        {trailingSpace}
+      </Box>
+    );
+  });
 }
 
 function LearningSessionScreen() {
@@ -482,10 +529,17 @@ function LearningSessionScreen() {
                 lineHeight: 1.15,
                 overflowWrap: "anywhere",
                 flexShrink: 0,
+                pt: currentCard?.hint && !reverseCards ? "0.8em" : 0,
               }}
             >
-              {cardSides?.prompt ||
-                (cards.length === 0 ? "No cards yet" : "🎉 Great job!")}
+              {cardSides?.prompt
+                ? renderPromptWithHints(
+                    reverseCards ? null : currentCard,
+                    cardSides.prompt,
+                  )
+                : cards.length === 0
+                  ? "No cards yet"
+                  : "🎉 Great job!"}
             </Typography>
             {!currentCard && (
               <Typography color="text.secondary" sx={{ mt: 2 }}>

@@ -213,7 +213,27 @@ export function parseLibraryCsv(
     }
     row.back = back;
 
-    const card: Card = { group, front, back };
+    const hint =
+      row.hint && typeof row.hint === "object" && !Array.isArray(row.hint)
+        ? row.hint
+        : undefined;
+    if (
+      hint &&
+      !Object.values(hint).every(
+        (value) => typeof value === "string" && value.trim(),
+      )
+    ) {
+      throw new Error(
+        `CSV row ${index + 2} has an invalid hint: values must be non-empty strings.`,
+      );
+    }
+
+    const card: Card = {
+      group,
+      front,
+      back,
+      ...(hint ? ({ hint } as { hint: Record<string, string> }) : {}),
+    };
     for (const [key, value] of Object.entries(row)) {
       if (
         [
@@ -301,7 +321,16 @@ export function parseCsv(
         continue;
       }
 
-      if (rawValue.includes("|")) {
+      if (
+        typeof rawValue === "string" &&
+        rawValue.trimStart().startsWith("{")
+      ) {
+        try {
+          record[key] = JSON.parse(rawValue) as unknown;
+        } catch {
+          record[key] = rawValue;
+        }
+      } else if (typeof rawValue === "string" && rawValue.includes("|")) {
         record[key] = rawValue
           .split("|")
           .map((part) => part)

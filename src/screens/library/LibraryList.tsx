@@ -142,7 +142,7 @@ function formatBackForEdit(back: string | undefined) {
 
 function formatExtraDetails(row: LibraryRow) {
   return Object.entries(row.content)
-    .filter(([field]) => !["group", "front", "back"].includes(field))
+    .filter(([field]) => !["group", "front", "back", "hint"].includes(field))
     .map(([field, value]) => `${field}: ${formatValue(value)}`)
     .filter((detail) => !detail.endsWith(": "));
 }
