@@ -55,6 +55,16 @@ function DialogControls() {
       },
       "Open prompt",
     ),
+    createElement(
+      "button",
+      { onClick: () => void dialogs.alert("Default alert") },
+      "Open default alert",
+    ),
+    createElement(
+      "button",
+      { onClick: () => void dialogs.confirm("Default confirmation") },
+      "Open default confirmation",
+    ),
     createElement("output", null, result),
   );
 }
@@ -70,7 +80,9 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
-  for (const portal of document.body.querySelectorAll('[role="presentation"]')) {
+  for (const portal of document.body.querySelectorAll(
+    '[role="presentation"]',
+  )) {
     portal.remove();
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
@@ -128,4 +140,16 @@ test("alert, confirmation, and prompt dialogs resolve their results", async () =
   });
   await act(async () => findButton("Ok", promptDialog)?.click());
   expect(container.textContent).toContain("Mira");
+
+  await act(async () => findButton("Open default alert")?.click());
+  const defaultAlert = getDialog();
+  expect(defaultAlert.textContent).toContain("Alert");
+  expect(defaultAlert.textContent).toContain("Default alert");
+  await act(async () => findButton("Ok", defaultAlert)?.click());
+
+  await act(async () => findButton("Open default confirmation")?.click());
+  const defaultConfirmation = getDialog();
+  expect(defaultConfirmation.textContent).toContain("Confirm");
+  expect(defaultConfirmation.textContent).toContain("Default confirmation");
+  await act(async () => findButton("Cancel", defaultConfirmation)?.click());
 });

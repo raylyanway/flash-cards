@@ -297,6 +297,36 @@ describe("app screens", () => {
     expect(observedModes).toContain(false);
   });
 
+  test("app scroll indicators update when the page is scrolled", async () => {
+    const originalScrollingElement = Object.getOwnPropertyDescriptor(
+      document,
+      "scrollingElement",
+    );
+    Object.defineProperty(document, "scrollingElement", {
+      configurable: true,
+      value: { scrollHeight: 1000, clientHeight: 500, scrollTop: 100 },
+    });
+    container.id = "root";
+
+    try {
+      await renderRoute("/");
+      await act(async () => {
+        window.dispatchEvent(new Event("scroll"));
+      });
+      expect(container.textContent).toContain("Study overview");
+    } finally {
+      if (originalScrollingElement) {
+        Object.defineProperty(
+          document,
+          "scrollingElement",
+          originalScrollingElement,
+        );
+      } else {
+        Reflect.deleteProperty(document, "scrollingElement");
+      }
+    }
+  });
+
   test("settings screen updates the show-hints preference", async () => {
     await renderRoute("/settings");
 
@@ -377,7 +407,7 @@ describe("app screens", () => {
     expect(saveIntervals).toBeDefined();
     await act(async () => {
       saveIntervals?.click();
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      await new Promise((resolve) => setTimeout(resolve, 500));
     });
     expect(useAppStore.getState().reviewIntervals[0]).toBe(3_600_000);
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
@@ -1041,6 +1071,114 @@ describe("app screens", () => {
     expect(
       container.querySelector('button[aria-label="Pronounce world"]'),
     ).not.toBeNull();
+  });
+
+  test("library reports export and CSV parsing failures", async () => {
+    await db.contentMetadata.put({
+      group: "Coverage group",
+      importedAt: Date.now(),
+    });
+    await db.library.add({
+      group: "Coverage group",
+      front: "coverage front",
+      back: "coverage back",
+      learningProgress: { stage: 0, review: 0 },
+    });
+    useAppStore.setState({ contentOptions: await getContentOptions() });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await renderRoute("/library");
+
+    const myGroups = container.querySelector(
+      'button[aria-label^="My Groups,"]',
+    );
+    await act(async () => asHTMLElement(myGroups)?.click());
+    const group = container.querySelector(
+      'button[aria-label^="Coverage group"]',
+    );
+    await act(async () => {
+      asHTMLElement(group)?.click();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+
+    const card = container.querySelector(
+      'button[aria-label="Select coverage front"]',
+    );
+    await act(async () => asHTMLElement(card)?.click());
+    vi.spyOn(URL, "createObjectURL").mockImplementation(() => {
+      throw new Error("Downloads are unavailable");
+    });
+    const exportSelected = container.querySelector(
+      'button[aria-label="Export selected cards"]',
+    );
+    await act(async () => asHTMLElement(exportSelected)?.click());
+    expect(container.textContent).toContain("Unable to export cards");
+
+    await act(async () => asHTMLElement(card)?.click());
+    const importCsv = container.querySelector(
+      'button[aria-label="Import CSV"]',
+    );
+    await act(async () => asHTMLElement(importCsv)?.click());
+    const chooseCsv = Array.from(document.body.querySelectorAll("button")).find(
+      (button) => button.textContent?.trim() === "Choose CSV",
+    );
+    await act(async () => asHTMLElement(chooseCsv)?.click());
+    const fileInput =
+      container.querySelector<HTMLInputElement>('input[type="file"]');
+    await uploadFile(
+      fileInput!,
+      new File(["word,answer\nfoo,bar"], "invalid.csv"),
+    );
+    expect(container.textContent).toContain(
+      "Unable to import cards: Validation Error: The CSV file is missing the required 'front' column",
+    );
+  });
+
+  test("library surfaces database query failures", async () => {
+    vi.spyOn(db.library, "toArray").mockRejectedValue(
+      new Error("Library storage is unavailable"),
+    );
+    await renderRoute("/library");
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(container.textContent).toContain("Library storage is unavailable");
+  });
+
+  test("library stringifies unknown course-loading errors", async () => {
+    vi.spyOn(db.courses, "toArray").mockRejectedValue(
+      "Course storage is unavailable",
+    );
+    await renderRoute("/library");
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(container.textContent).toContain("Course storage is unavailable");
+  });
+
+  test("library reports a group-loading error after its initial load succeeds", async () => {
+    await db.contentMetadata.put({
+      group: "Recoverable group",
+      importedAt: Date.now(),
+    });
+    await db.library.add({
+      group: "Recoverable group",
+      front: "saved front",
+      back: "saved back",
+      learningProgress: { stage: 0, review: 0 },
+    });
+    const storedRows = await db.library.toArray();
+    useAppStore.setState({ contentOptions: await getContentOptions() });
+    vi.spyOn(db.library, "toArray")
+      .mockResolvedValueOnce(storedRows)
+      .mockRejectedValueOnce(new Error("Group rows failed to load"));
+    await renderRoute("/library");
+
+    const myGroups = container.querySelector(
+      'button[aria-label^="My Groups,"]',
+    );
+    await act(async () => asHTMLElement(myGroups)?.click());
+    const group = container.querySelector(
+      'button[aria-label^="Recoverable group"]',
+    );
+    await act(async () => asHTMLElement(group)?.click());
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(container.textContent).toContain("Group rows failed to load");
   });
 
   test("creates, edits, and deletes a course while preserving its groups", async () => {

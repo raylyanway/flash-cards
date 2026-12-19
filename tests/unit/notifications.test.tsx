@@ -44,7 +44,15 @@ function NotificationControls() {
       { onClick: () => show("Second notification", { key: "second" }) },
       "Show second",
     ),
+    createElement(
+      "button",
+      {
+        onClick: () => show("Plain notification", { onAction: () => {} }),
+      },
+      "Show default",
+    ),
     createElement("button", { onClick: () => close("first") }, "Close first"),
+    createElement("button", { onClick: () => close("second") }, "Close second"),
     createElement("output", null, actionCalled ? "action called" : ""),
   );
 }
@@ -60,7 +68,9 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
-  for (const portal of document.body.querySelectorAll('[role="presentation"]')) {
+  for (const portal of document.body.querySelectorAll(
+    '[role="presentation"]',
+  )) {
     portal.remove();
   }
   globalThis.IS_REACT_ACT_ENVIRONMENT = previousActEnvironment;
@@ -102,4 +112,13 @@ test("notifications deduplicate, queue, run actions, and close", async () => {
   await clickControl("Close first");
   expect(document.body.textContent).not.toContain("First notification");
   expect(document.body.textContent).toContain("Second notification");
+
+  await clickControl("Close second");
+  await clickControl("Show default");
+  expect(document.body.textContent).toContain("Plain notification");
+  expect(
+    Array.from(document.body.querySelectorAll("button")).some(
+      (button) => button.textContent?.trim() === "Action",
+    ),
+  ).toBe(true);
 });
