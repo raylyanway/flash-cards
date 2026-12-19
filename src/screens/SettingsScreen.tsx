@@ -154,6 +154,8 @@ export function SettingsScreen() {
   const setAutoMode = useAppStore((state) => state.setAutoMode);
   const reverseCards = useAppStore((state) => state.reverseCards);
   const setReverseCards = useAppStore((state) => state.setReverseCards);
+  const showHints = useAppStore((state) => state.showHints);
+  const setShowHints = useAppStore((state) => state.setShowHints);
   const reviewIntervals = useAppStore((state) => state.reviewIntervals);
   const setReviewIntervals = useAppStore((state) => state.setReviewIntervals);
   const [intervalDialogOpen, setIntervalDialogOpen] = useState(false);
@@ -321,6 +323,17 @@ export function SettingsScreen() {
                 />
               }
               label="Show answers first"
+            />
+            <FormControlLabel
+              labelPlacement="start"
+              sx={{ m: 0, py: 1, justifyContent: "space-between", gap: 2 }}
+              control={
+                <Switch
+                  checked={showHints}
+                  onChange={(event) => setShowHints(event.target.checked)}
+                />
+              }
+              label="Show hints"
             />
             <FormControlLabel
               labelPlacement="start"

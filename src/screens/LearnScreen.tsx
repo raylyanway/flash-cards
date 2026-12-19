@@ -179,6 +179,7 @@ function LearningSessionScreen() {
   const cards = useAppStore((state) => state.cards);
   const currentCard = useAppStore((state) => state.currentCard);
   const reverseCards = useAppStore((state) => state.reverseCards);
+  const showHints = useAppStore((state) => state.showHints);
   const currentGroup = useAppStore((state) => state.currentGroup);
   const isLeftHanded = useAppStore((state) => state.isLeftHanded);
   const now = useAppStore((state) => state.now);
@@ -530,12 +531,13 @@ function LearningSessionScreen() {
                 lineHeight: 1.15,
                 overflowWrap: "anywhere",
                 flexShrink: 0,
-                pt: currentCard?.hint && !reverseCards ? "0.8em" : 0,
+                pt:
+                  showHints && currentCard?.hint && !reverseCards ? "0.8em" : 0,
               }}
             >
               {cardSides?.prompt
                 ? renderPromptWithHints(
-                    reverseCards ? null : currentCard,
+                    reverseCards || !showHints ? null : currentCard,
                     cardSides.prompt,
                   )
                 : cards.length === 0

@@ -54,6 +54,7 @@ export type AppState = {
   answerLanguage: string;
   autoMode: boolean;
   reverseCards: boolean;
+  showHints: boolean;
   reviewIntervals: number[];
   libraryNavOpen: boolean;
 };
@@ -79,6 +80,7 @@ export type AppActions = {
   setAnswerLanguage: (language: string) => void;
   setAutoMode: (autoMode: boolean) => void;
   setReverseCards: (reverseCards: boolean) => void;
+  setShowHints: (showHints: boolean) => void;
   setReviewIntervals: (reviewIntervals: number[]) => void;
   setLibraryNavOpen: (open: boolean) => void;
   setHasHydrated: (hydrated: boolean) => void;
@@ -105,6 +107,7 @@ const DEFAULT_STATE: AppState = {
   answerLanguage: "ru-RU",
   autoMode: false,
   reverseCards: false,
+  showHints: true,
   reviewIntervals: DEFAULT_REVIEW_INTERVALS,
   libraryNavOpen: false,
 };
@@ -227,6 +230,7 @@ export const useAppStore = create<AppStore>()(
       setAnswerLanguage: (answerLanguage) => set({ answerLanguage }),
       setAutoMode: (autoMode) => set({ autoMode }),
       setReverseCards: (reverseCards) => set({ reverseCards }),
+      setShowHints: (showHints) => set({ showHints }),
       setReviewIntervals: (reviewIntervals) => set({ reviewIntervals }),
       setLibraryNavOpen: (libraryNavOpen: boolean) => set({ libraryNavOpen }),
     }),
@@ -244,6 +248,7 @@ export const useAppStore = create<AppStore>()(
         answerLanguage: state.answerLanguage,
         autoMode: state.autoMode,
         reverseCards: state.reverseCards,
+        showHints: state.showHints,
         reviewIntervals: state.reviewIntervals,
       }),
       version: 1,
