@@ -41,4 +41,4 @@ Unassigned groups appear in **My Groups**. Custom courses can be edited or delet
 - [ ] add google metrics
 - [ ] show available storage size
 - [ ] create tips component which can be shown at the beginning
-- [ ] check is it possible to hide browser's controls while see the app.
+- [ ] check is it possible to hide browser's controls while see the app
