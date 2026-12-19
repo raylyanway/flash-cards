@@ -170,9 +170,11 @@ test("courses preserve and organize library data", async () => {
           },
         );
         globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+        let updateEdges;
         function ScrollContent({ visible }) {
           const scroll = useScrollFades("unchanged");
           edges = scroll.edges;
+          updateEdges = scroll.updateEdges;
           const bindElement = useCallback(
             (element) => {
               if (element) {
@@ -196,6 +198,7 @@ test("courses preserve and organize library data", async () => {
           await act(async () => {
             root.render(createElement(ScrollContent, { visible: false }));
           });
+          await act(async () => updateEdges());
           assert.deepEqual(edges, { top: false, bottom: false });
           await act(async () => {
             root.render(createElement(ScrollContent, { visible: true }));
@@ -237,6 +240,15 @@ test("courses preserve and organize library data", async () => {
             notifyResize();
           });
           assert.deepEqual(edges, { top: false, bottom: false });
+          Object.defineProperty(window.document, "scrollingElement", {
+            value: null,
+            configurable: true,
+          });
+          documentHeight = 100;
+          await act(async () => {
+            window.dispatchEvent(new window.Event("scroll"));
+          });
+          assert.deepEqual(edges, { top: false, bottom: true });
         } finally {
           if (root)
             await act(async () => {

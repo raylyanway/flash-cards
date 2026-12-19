@@ -2,7 +2,6 @@
   "name": "flash-cards",
   "version": "1.0.0",
   "description": "",
-  "main": "app.js",
   "scripts": {
     "start": "vite",
     "build": "vite build",
@@ -59,9 +58,6 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
-    "@mui/x-data-grid": "^9.20.0",
-    "@mui/x-date-pickers": "^9.20.0",
-    "dayjs": "^1.11.23",
     "dexie": "^4.4.7",
     "papaparse": "^5.7.2",
     "react": "^19.3.1",
