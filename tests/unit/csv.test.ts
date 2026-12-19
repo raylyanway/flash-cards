@@ -107,6 +107,21 @@ describe("CSV import", () => {
     expect(rows[0].card.front).toBe("keep");
   });
 
+  it("reports malformed rows when they belong to the requested group", () => {
+    expect(() =>
+      parseLibraryCsv(
+        "group,front,back\r\nselected,word,answer,unexpected",
+        "selected",
+      ),
+    ).toThrow("Failed to parse CSV");
+    expect(() => parseLibraryCsv("group,front,back\r\n")).toThrow(
+      "CSV file is empty or missing a header row",
+    );
+    expect(() => parseLibraryCsv("front\r\nword", "selected")).toThrow(
+      "missing the required 'back' column",
+    );
+  });
+
   it("filters excluded groups and reports when nothing remains", () => {
     expect(() =>
       parseLibraryCsv("group,front,back\r\nskip,word,answer", undefined, [
@@ -142,6 +157,30 @@ describe("CSV import", () => {
     ).toThrow("invalid stage value");
   });
 
+  it("accepts valid progress and retains malformed optional JSON as text", () => {
+    const [row] = parseLibraryCsv(
+      'group,front,back,metadata,stage,review\r\ng,word,answer,"{broken",15,0',
+    );
+    expect(row).toEqual({
+      group: "g",
+      card: {
+        group: "g",
+        front: "word",
+        back: "answer",
+        metadata: "{broken",
+      },
+      progress: { stage: 15, review: 0 },
+    });
+    expect(
+      parseLibraryCsv("group,front,back,hint\r\ng,word,answer,[]")[0].card,
+    ).toEqual({ group: "g", front: "word", back: "answer", hint: [] });
+    expect(() =>
+      parseLibraryCsv(
+        "group,front,back,stage\r\ng,word,answer,9007199254740992",
+      ),
+    ).toThrow("invalid stage value");
+  });
+
   it("handles raw JSON and pipe-delimited cells and validates raw CSV", () => {
     expect(parseCsv('front,hint,tags\r\nword,"{""0"":""wurd""}",a|b')).toEqual([
       { front: "word", hint: { "0": "wurd" }, tags: ["a", "b"] },
@@ -149,6 +188,9 @@ describe("CSV import", () => {
     expect(parseCsv('front,hint\r\nword,"{broken"')[0].hint).toBe("{broken");
     expect(() => parseCsv("front,back\r\n")).toThrow(
       "empty or missing a header row",
+    );
+    expect(() => parseCsv("front,back\r\nword,answer,extra")).toThrow(
+      "Failed to parse CSV",
     );
     expect(() =>
       parseCsv("front,back\r\nword,answer", { requiredHeaders: ["group"] }),
