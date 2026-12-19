@@ -194,7 +194,11 @@ type ValidationResult = {
   issues: { message: string; path: (keyof Employee)[] }[];
 };
 
-export function validate(employee: Partial<Employee>): ValidationResult {
+type EmployeeValidationInput = Omit<Partial<Employee>, "role"> & {
+  role?: string;
+};
+
+export function validate(employee: EmployeeValidationInput): ValidationResult {
   let issues: ValidationResult["issues"] = [];
 
   if (!employee.name) {

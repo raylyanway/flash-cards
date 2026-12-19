@@ -22,6 +22,28 @@ async function runScenario(name, callback) {
   }
 }
 
+function replaceGlobal(name: string, value: unknown) {
+  Object.defineProperty(globalThis, name, {
+    configurable: true,
+    writable: true,
+    value,
+  });
+}
+
+class MockSpeechSynthesisUtterance {
+  text: string;
+  lang = "";
+  pitch = 1;
+  rate = 1;
+  voice: { lang: string } | null = null;
+  onend = () => {};
+  onerror = () => {};
+
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
 test("courses preserve and organize library data", async () => {
   const originalFetch = globalThis.fetch;
   const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -133,17 +155,20 @@ test("courses preserve and organize library data", async () => {
         const originalObserver = globalThis.ResizeObserver;
         const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
         const window = new Window();
-        globalThis.window = window;
-        globalThis.document = window.document;
+        replaceGlobal("window", window);
+        replaceGlobal("document", window.document);
         let edges;
         let notifyResize;
-        globalThis.ResizeObserver = class {
-          constructor(callback) {
-            notifyResize = callback;
-          }
-          observe() {}
-          disconnect() {}
-        };
+        replaceGlobal(
+          "ResizeObserver",
+          class {
+            constructor(callback) {
+              notifyResize = callback;
+            }
+            observe() {}
+            disconnect() {}
+          },
+        );
         globalThis.IS_REACT_ACT_ENVIRONMENT = true;
         function ScrollContent({ visible }) {
           const scroll = useScrollFades("unchanged");
@@ -165,8 +190,8 @@ test("courses preserve and organize library data", async () => {
         let root;
         try {
           const { createRoot } = await import("react-dom/client");
-          const container = window.document.createElement("div");
-          window.document.body.append(container);
+          const container = document.createElement("div");
+          document.body.append(container);
           root = createRoot(container);
           await act(async () => {
             root.render(createElement(ScrollContent, { visible: false }));
@@ -179,7 +204,7 @@ test("courses preserve and organize library data", async () => {
           const element = container.firstElementChild;
           element.scrollTop = 80;
           await act(async () => {
-            element.dispatchEvent(new window.Event("scroll"));
+            element.dispatchEvent(new Event("scroll"));
           });
           assert.deepEqual(edges, { top: true, bottom: false });
           const documentElement = window.document.documentElement;
@@ -232,8 +257,8 @@ test("courses preserve and organize library data", async () => {
         const originalDocument = globalThis.document;
         const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
         const window = new Window();
-        globalThis.window = window;
-        globalThis.document = window.document;
+        replaceGlobal("window", window);
+        replaceGlobal("document", window.document);
         globalThis.IS_REACT_ACT_ENVIRONMENT = true;
         let root;
         try {
@@ -262,8 +287,8 @@ test("courses preserve and organize library data", async () => {
               }),
             );
           }
-          const container = window.document.createElement("div");
-          window.document.body.append(container);
+          const container = document.createElement("div");
+          document.body.append(container);
           root = createRoot(container);
           await act(async () => {
             root.render(
@@ -272,7 +297,7 @@ test("courses preserve and organize library data", async () => {
                 {
                   value: createCache({
                     key: "test",
-                    container: window.document.head,
+                    container: document.head,
                   }),
                 },
                 createElement(HeaderHarness),
@@ -280,18 +305,20 @@ test("courses preserve and organize library data", async () => {
             );
           });
           await act(async () => {
-            container.querySelector('[aria-label="Search groups"]').click();
+            container
+              .querySelector<HTMLInputElement>('[aria-label="Search groups"]')
+              ?.click();
           });
-          const courseName = container.querySelector(
+          const courseName = container.querySelector<HTMLInputElement>(
             'input[aria-label="Course name"]',
           );
           assert.ok(courseName.closest("[hidden]"));
           assert.equal(courseName.value, "Example course");
-          const input = container.querySelector(
+          const input = container.querySelector<HTMLInputElement>(
             'input[aria-label="Search groups"]',
           );
           assert.ok(input);
-          const enter = new window.KeyboardEvent("keydown", {
+          const enter = new KeyboardEvent("keydown", {
             key: "Enter",
             bubbles: true,
             cancelable: true,
@@ -302,7 +329,7 @@ test("courses preserve and organize library data", async () => {
           assert.equal(enter.defaultPrevented, true);
           await act(async () => {
             input.dispatchEvent(
-              new window.KeyboardEvent("keydown", {
+              new KeyboardEvent("keydown", {
                 key: "Escape",
                 bubbles: true,
               }),
@@ -367,8 +394,8 @@ test("courses preserve and organize library data", async () => {
         const originalDocument = globalThis.document;
         const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
         const window = new Window();
-        globalThis.window = window;
-        globalThis.document = window.document;
+        replaceGlobal("window", window);
+        replaceGlobal("document", window.document);
         globalThis.IS_REACT_ACT_ENVIRONMENT = true;
         const setTimeout = window.setTimeout.bind(window);
         const clearTimeout = window.clearTimeout.bind(window);
@@ -383,7 +410,7 @@ test("courses preserve and organize library data", async () => {
           return setTimeout(callback, delay, ...args);
         };
         window.clearTimeout = (id) => {
-          if (id >= 100000) cleared.push(id);
+          if (typeof id === "number" && id >= 100000) cleared.push(id);
           else clearTimeout(id);
         };
         let root;
@@ -406,12 +433,12 @@ test("courses preserve and organize library data", async () => {
               })
             );
           }
-          const container = window.document.createElement("div");
-          window.document.body.append(container);
+          const container = document.createElement("div");
+          document.body.append(container);
           root = createRoot(container);
           const cache = createCache({
             key: "alert-test",
-            container: window.document.head,
+            container: document.head,
           });
           const renderAlert = (version, key) =>
             createElement(
@@ -437,7 +464,9 @@ test("courses preserve and organize library data", async () => {
             root.render(renderAlert(3, "manual"));
           });
           await act(async () => {
-            container.querySelector('[aria-label="Close"]').click();
+            container
+              .querySelector<HTMLButtonElement>('[aria-label="Close"]')
+              ?.click();
           });
           assert.equal(container.querySelector('[role="alert"]'), null);
           assert.deepEqual(closeVersions, [2, 3]);
@@ -494,23 +523,23 @@ test("courses preserve and organize library data", async () => {
         const originalUtterance = globalThis.SpeechSynthesisUtterance;
         const originalActEnvironment = globalThis.IS_REACT_ACT_ENVIRONMENT;
         const window = new Window();
-        globalThis.window = window;
-        globalThis.document = window.document;
+        replaceGlobal("window", window);
+        replaceGlobal("document", window.document);
         globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-        const spoken = [];
+        const spoken: MockSpeechSynthesisUtterance[] = [];
         const voices = [{ lang: "en-US" }, { lang: "ru-RU" }];
         const speech = {
           getVoices: () => voices,
           cancel: () => {},
-          speak: (utterance) => spoken.push(utterance),
+          speak: (utterance: MockSpeechSynthesisUtterance) =>
+            spoken.push(utterance),
         };
-        window.speechSynthesis = speech;
-        globalThis.speechSynthesis = speech;
-        globalThis.SpeechSynthesisUtterance = class {
-          constructor(text) {
-            this.text = text;
-          }
-        };
+        Object.defineProperty(window, "speechSynthesis", {
+          configurable: true,
+          value: speech,
+        });
+        replaceGlobal("speechSynthesis", speech);
+        replaceGlobal("SpeechSynthesisUtterance", MockSpeechSynthesisUtterance);
         const setTimeout = window.setTimeout.bind(window);
         const clearTimeout = window.clearTimeout.bind(window);
         const timers = new Map();
@@ -524,7 +553,7 @@ test("courses preserve and organize library data", async () => {
           return setTimeout(callback, delay, ...args);
         };
         window.clearTimeout = (id) => {
-          if (id >= 100000) timers.delete(id);
+          if (typeof id === "number" && id >= 100000) timers.delete(id);
           else clearTimeout(id);
         };
         let root;
@@ -572,8 +601,8 @@ test("courses preserve and organize library data", async () => {
             });
             return null;
           }
-          const container = window.document.createElement("div");
-          window.document.body.append(container);
+          const container = document.createElement("div");
+          document.body.append(container);
           root = createRoot(container);
           await act(async () => {
             root.render(createElement(SessionHarness));
@@ -673,9 +702,21 @@ test("courses preserve and organize library data", async () => {
     await runScenario("course progress is weighted by card count", async () => {
       const { getLibraryProgress, MASTERED_STAGE } = cardProgress;
       const rows = [
-        { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
-        { content: { group: "first" }, progress: { stage: MASTERED_STAGE } },
-        { content: { group: "second" }, progress: { stage: 0 } },
+        {
+          content: { group: "first", front: "first mastered one" },
+          progress: { stage: MASTERED_STAGE, review: 0 },
+          isBuiltIn: false,
+        },
+        {
+          content: { group: "first", front: "first mastered two" },
+          progress: { stage: MASTERED_STAGE, review: 0 },
+          isBuiltIn: false,
+        },
+        {
+          content: { group: "second", front: "second not mastered" },
+          progress: { stage: 0, review: 0 },
+          isBuiltIn: false,
+        },
       ];
       assert.deepEqual(
         getLibraryProgress(

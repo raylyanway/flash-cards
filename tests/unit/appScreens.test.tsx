@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { cwd } from "node:process";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
@@ -82,7 +83,7 @@ describe("app screens", () => {
             ? input.href
             : input.url;
       if (url.startsWith("/content/")) {
-        const file = await readFile(resolve(process.cwd(), url.slice(1)));
+        const file = await readFile(resolve(cwd(), url.slice(1)));
         return new Response(file, {
           headers: {
             "content-type": url.endsWith(".gz")

@@ -39,12 +39,19 @@ test("mounts the application under strict mode, routing, and initialization", as
 
   expect(createRoot).toHaveBeenCalledWith(appRoot);
   expect(render).toHaveBeenCalledOnce();
-  const strictMode = render.mock.calls[0][0] as React.ReactElement;
+  const strictMode = render.mock.calls[0][0] as React.ReactElement<{
+    children: React.ReactNode;
+  }>;
   expect(strictMode.type).toBe(React.StrictMode);
-  const router = strictMode.props.children as React.ReactElement;
+  const router = strictMode.props.children as React.ReactElement<{
+    basename?: string;
+    children: React.ReactNode;
+  }>;
   expect(router.type).toBe(BrowserRouter);
   expect(router.props.basename).toBe("/");
-  const initializer = router.props.children as React.ReactElement;
+  const initializer = router.props.children as React.ReactElement<{
+    children: React.ReactNode;
+  }>;
   expect(initializer.type).toBe(AppInitializer);
   expect((initializer.props.children as React.ReactElement).type).toBe(App);
 });

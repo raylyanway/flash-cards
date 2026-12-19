@@ -2,6 +2,20 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { test } from "vitest";
 
+class MockSpeechSynthesisUtterance {
+  text: string;
+  lang = "";
+  voice: { lang: string } | null = null;
+  rate = 1;
+  pitch = 1;
+  onend = () => {};
+  onerror = () => {};
+
+  constructor(text: string) {
+    this.text = text;
+  }
+}
+
 test("speakWord uses the selected Romanian voice", async () => {
   const vite = await createServer({
     configFile: false,
@@ -12,23 +26,31 @@ test("speakWord uses the selected Romanian voice", async () => {
   const previousWindow = globalThis.window;
   const previousSpeechSynthesis = globalThis.speechSynthesis;
   const previousUtterance = globalThis.SpeechSynthesisUtterance;
-  const spoken = [];
+  const spoken: MockSpeechSynthesisUtterance[] = [];
   const voices = [{ lang: "ro-RO" }, { lang: "ru-RU" }, { lang: "en-US" }];
   const speechSynthesis = {
     speaking: false,
     pending: false,
     getVoices: () => voices,
     cancel() {},
-    speak: (utterance) => spoken.push(utterance),
+    speak: (utterance: MockSpeechSynthesisUtterance) => spoken.push(utterance),
   };
 
-  globalThis.window = { speechSynthesis };
-  globalThis.speechSynthesis = speechSynthesis;
-  globalThis.SpeechSynthesisUtterance = class {
-    constructor(text) {
-      this.text = text;
-    }
-  };
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    writable: true,
+    value: { speechSynthesis },
+  });
+  Object.defineProperty(globalThis, "speechSynthesis", {
+    configurable: true,
+    writable: true,
+    value: speechSynthesis,
+  });
+  Object.defineProperty(globalThis, "SpeechSynthesisUtterance", {
+    configurable: true,
+    writable: true,
+    value: MockSpeechSynthesisUtterance,
+  });
 
   try {
     const { speakWord } = await vite.ssrLoadModule("/src/utils/speech.ts");

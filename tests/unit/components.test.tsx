@@ -160,7 +160,7 @@ describe("presentational components", () => {
         ?.click(),
     );
     const darkMode = Array.from(
-      document.body.querySelectorAll('[role="menuitem"]'),
+      document.body.querySelectorAll<HTMLElement>('[role="menuitem"]'),
     ).find((item) => item.textContent?.trim() === "Dark");
     expect(darkMode).toBeDefined();
     await act(async () => darkMode?.click());
@@ -246,7 +246,7 @@ describe("library sidebar items", () => {
     ).toBe("_blank");
     expect(container.textContent).toContain("Nested reports");
     const reports = Array.from(
-      container.querySelectorAll(".MuiListItemButton-root"),
+      container.querySelectorAll<HTMLElement>(".MuiListItemButton-root"),
     ).find((item) => item.textContent?.includes("Reports"));
     await act(async () => {
       reports?.click();
@@ -254,7 +254,7 @@ describe("library sidebar items", () => {
     });
     expect(onPageItemClick).toHaveBeenCalledWith("reports", true);
     const home = Array.from(
-      container.querySelectorAll(".MuiListItemButton-root"),
+      container.querySelectorAll<HTMLElement>(".MuiListItemButton-root"),
     ).find((item) => item.textContent?.includes("Home"));
     await act(async () => home?.click());
     expect(onPageItemClick).toHaveBeenCalledWith("home", false);
@@ -290,15 +290,16 @@ describe("library sidebar items", () => {
     expect(navigation?.textContent).toContain("Main items");
     expect(navigation?.textContent).toContain("Example items");
     const reports = Array.from(
-      navigation?.querySelectorAll(".MuiListItemButton-root") ?? [],
+      navigation?.querySelectorAll<HTMLElement>(".MuiListItemButton-root") ??
+        [],
     ).find((item) => item.textContent?.includes("Reports"));
     expect(reports).toBeDefined();
     await act(async () => reports?.click());
     expect(navigation?.textContent).toContain("Sales");
 
-    const content = Array.from(navigation?.querySelectorAll("a") ?? []).find(
-      (item) => item.textContent?.includes("Content"),
-    );
+    const content = Array.from(
+      navigation?.querySelectorAll<HTMLAnchorElement>("a") ?? [],
+    ).find((item) => item.textContent?.includes("Content"));
     await act(async () => content?.click());
     expect(useAppStore.getState().libraryNavOpen).toBe(false);
   });
