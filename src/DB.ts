@@ -28,7 +28,7 @@ const db = new Dexie("flashCardsDB") as Dexie & {
 
 db.version(1).stores({
   uiStore: "key",
-  library: "[group+text], group, text",
+  library: "[group+front], group, front",
   contentMetadata: "group",
   settings: "key",
   courses: "id",
@@ -100,9 +100,9 @@ const BUILT_IN_CONTENT_ASSETS = Object.entries(
   .filter(([filePath]) => /\.csv(?:\.gz)?$/i.test(filePath))
   .sort(([first], [second]) => first.localeCompare(second));
 
-let builtInContentPromise:
-  | Promise<Map<string, BuiltInGroupContent>>
-  | undefined;
+type BuiltInContentPromise = Promise<Map<string, BuiltInGroupContent>>;
+
+let builtInContentPromise: BuiltInContentPromise | undefined;
 
 function toContentRecord(record: LibraryRecord): ContentRecord {
   return Object.fromEntries(
@@ -125,8 +125,8 @@ function sortLibraryRecords(
       return first.group < second.group ? -1 : 1;
     const order = positions.get(first.group);
     return (
-      (order?.get(first.text) ?? Number.MAX_SAFE_INTEGER) -
-      (order?.get(second.text) ?? Number.MAX_SAFE_INTEGER)
+      (order?.get(first.front) ?? Number.MAX_SAFE_INTEGER) -
+      (order?.get(second.front) ?? Number.MAX_SAFE_INTEGER)
     );
   });
 }
@@ -151,7 +151,7 @@ export async function getLibraryRows(
   return libraryRecords.map((record) => {
     const content = toContentRecord(record);
     const progress =
-      fallbackProgress[content.group]?.[content.text] ??
+      fallbackProgress[content.group]?.[content.front] ??
       record.learningProgress;
     return {
       content,
@@ -164,7 +164,7 @@ export async function getLibraryRows(
 export async function getProgressForGroup(group: string) {
   const records = await db.library.where("group").equals(group).toArray();
   return Object.fromEntries(
-    records.map((record) => [record.text, record.learningProgress]),
+    records.map((record) => [record.front, record.learningProgress]),
   );
 }
 
@@ -177,44 +177,39 @@ export async function saveProgressForGroup(
     await db.library.bulkPut(
       records.map((record) => ({
         ...record,
-        learningProgress: progress[record.text] ?? record.learningProgress,
+        learningProgress: progress[record.front] ?? record.learningProgress,
       })),
     );
   });
 }
 
-function normalizeCardInput(newText: string, answers: string[]) {
-  const text = newText.trim();
-  const normalizedAnswers = answers.map((answer) => answer.trim());
-  if (
-    !text ||
-    normalizedAnswers.length === 0 ||
-    normalizedAnswers.some((answer) => !answer)
-  ) {
-    throw new Error("Text and at least one non-empty answer are required.");
+function normalizeCardInput(newFront: string, newBack: string) {
+  const front = newFront.trim();
+  const back = newBack.trim();
+  if (!front || !back) {
+    throw new Error("Front and back are required.");
   }
   return {
-    text,
-    answers:
-      normalizedAnswers.length === 1 ? normalizedAnswers[0] : normalizedAnswers,
+    front,
+    back,
   };
 }
 
 export async function addLibraryCard(
   group: string,
-  newText: string,
-  answers: string[],
+  newFront: string,
+  back: string,
 ) {
   await assertNoBuiltInGroups([group], "added to");
-  const card = normalizeCardInput(newText, answers);
+  const card = normalizeCardInput(newFront, back);
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
     const metadata = await db.contentMetadata.get(group);
     const records = await db.library.where("group").equals(group).toArray();
     if (records.length === 0 && !metadata) {
       throw new Error("Group not found.");
     }
-    if (await db.library.get([group, card.text])) {
-      throw new Error("A card with this text already exists in this group.");
+    if (await db.library.get([group, card.front])) {
+      throw new Error("A card with this front already exists in this group.");
     }
     await db.library.add({
       ...card,
@@ -225,45 +220,45 @@ export async function addLibraryCard(
     await db.contentMetadata.put({
       ...metadata,
       group,
-      cardOrder: [...existing.map((record) => record.text), card.text],
+      cardOrder: [...existing.map((record) => record.front), card.front],
     });
   });
 }
 
 export async function editLibraryCard(
   group: string,
-  originalText: string,
-  newText: string,
-  answers: string[],
+  originalFront: string,
+  newFront: string,
+  back: string,
 ) {
   await assertNoBuiltInGroups([group], "edited");
-  const card = normalizeCardInput(newText, answers);
+  const card = normalizeCardInput(newFront, back);
 
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
-    const record = await db.library.get([group, originalText]);
+    const record = await db.library.get([group, originalFront]);
     if (!record) throw new Error("Card not found.");
     if (
-      card.text !== originalText &&
-      (await db.library.get([group, card.text]))
+      card.front !== originalFront &&
+      (await db.library.get([group, card.front]))
     ) {
-      throw new Error("A card with this text already exists in this group.");
+      throw new Error("A card with this front already exists in this group.");
     }
     const updated = {
       ...record,
       ...card,
     };
-    if (card.text === originalText) {
+    if (card.front === originalFront) {
       await db.library.put(updated);
     } else {
       const metadata = await db.contentMetadata.get(group);
       const records = await db.library.where("group").equals(group).toArray();
       const order = sortLibraryRecords(records, metadata ? [metadata] : []).map(
-        (item) => (item.text === originalText ? card.text : item.text),
+        (item) => (item.front === originalFront ? card.front : item.front),
       );
       await db.library.add(updated);
       await db.library
-        .where("[group+text]")
-        .equals([group, originalText])
+        .where("[group+front]")
+        .equals([group, originalFront])
         .delete();
       await db.contentMetadata.put({ ...metadata, group, cardOrder: order });
     }
@@ -321,38 +316,38 @@ export async function importLibraryRows(
             .equals(row.group)
             .toArray();
           progressByGroup[row.group] = Object.fromEntries(
-            storedRows.map((record) => [record.text, record.learningProgress]),
+            storedRows.map((record) => [record.front, record.learningProgress]),
           );
           const metadata = await db.contentMetadata.get(row.group);
           recordsByGroup.set(
             row.group,
             new Map(
               sortLibraryRecords(storedRows, metadata ? [metadata] : []).map(
-                (record) => [record.text, record],
+                (record) => [record.front, record],
               ),
             ),
           );
           importedOrder.set(row.group, new Set());
         }
-        importedOrder.get(row.group)!.add(row.card.text);
+        importedOrder.get(row.group)!.add(row.card.front);
 
-        const existing = progressByGroup[row.group][row.card.text] ?? {
+        const existing = progressByGroup[row.group][row.card.front] ?? {
           stage: 0,
           review: 0,
         };
-        progressByGroup[row.group][row.card.text] = {
+        progressByGroup[row.group][row.card.front] = {
           ...existing,
           ...row.progress,
         };
         const groupRecords = recordsByGroup.get(row.group)!;
         const record = {
-          ...groupRecords.get(row.card.text),
+          ...groupRecords.get(row.card.front),
           ...row.card,
           group: row.group,
-          learningProgress: progressByGroup[row.group][row.card.text],
+          learningProgress: progressByGroup[row.group][row.card.front],
         };
-        groupRecords.set(row.card.text, record);
-        pendingRecords.set(JSON.stringify([row.group, row.card.text]), record);
+        groupRecords.set(row.card.front, record);
+        pendingRecords.set(JSON.stringify([row.group, row.card.front]), record);
       }
 
       await db.library.bulkPut([...pendingRecords.values()]);
@@ -576,9 +571,9 @@ async function loadBuiltInContentByGroup() {
           `Built-in content file '${filePath}' has an invalid group value.`,
         );
       }
-      if (!Object.prototype.hasOwnProperty.call(row, "text")) {
+      if (!Object.prototype.hasOwnProperty.call(row, "front")) {
         throw new Error(
-          `Built-in content file '${filePath}' is missing the 'text' column.`,
+          `Built-in content file '${filePath}' is missing the 'front' column.`,
         );
       }
       const courseId = getBuiltInCourseIdForGroup(row.group, fileName);
@@ -628,12 +623,12 @@ async function fetchAndSeed(currentGroup: string) {
   }
   const { rows } = content;
   const cardOrder = rows.map((item) => {
-    if (typeof item.text !== "string") {
+    if (typeof item.front !== "string") {
       throw new Error(
-        `Built-in group '${currentGroup}' has a non-string text value.`,
+        `Built-in group '${currentGroup}' has a non-string front value.`,
       );
     }
-    return item.text;
+    return item.front;
   });
 
   await db.transaction("rw", db.library, db.contentMetadata, async () => {
@@ -683,7 +678,7 @@ export async function deleteContent(group: string) {
 }
 
 export async function deleteLibraryRows(
-  rows: Array<{ group: string; text: string }>,
+  rows: Array<{ group: string; front: string }>,
 ) {
   await assertNoBuiltInGroups(
     rows.map((row) => row.group),
@@ -697,8 +692,8 @@ export async function deleteLibraryRows(
     db.courseGroups,
     async () => {
       await db.library
-        .where("[group+text]")
-        .anyOf(rows.map(({ group, text }) => [group, text]))
+        .where("[group+front]")
+        .anyOf(rows.map(({ group, front }) => [group, front]))
         .delete();
       for (const group of new Set(rows.map((row) => row.group))) {
         const metadata = await db.contentMetadata.get(group);
@@ -711,12 +706,12 @@ export async function deleteLibraryRows(
           await db.courseGroups.delete(group);
         } else if (metadata?.cardOrder) {
           const remainingTexts = new Set(
-            remaining.map((record) => record.text),
+            remaining.map((record) => record.front),
           );
           await db.contentMetadata.put({
             ...metadata,
-            cardOrder: metadata.cardOrder.filter((text) =>
-              remainingTexts.has(text),
+            cardOrder: metadata.cardOrder.filter((front) =>
+              remainingTexts.has(front),
             ),
           });
         }
@@ -821,14 +816,14 @@ export async function importContent(group: string, cards: Card[]) {
       .equals(group)
       .toArray();
     const existingProgress = new Map(
-      existingRows.map((record) => [record.text, record.learningProgress]),
+      existingRows.map((record) => [record.front, record.learningProgress]),
     );
     await db.library.where("group").equals(group).delete();
     await db.library.bulkPut(
       cards.map((item) => ({
         ...item,
         group,
-        learningProgress: existingProgress.get(item.text) ?? {
+        learningProgress: existingProgress.get(item.front) ?? {
           stage: 0,
           review: 0,
         },
@@ -838,7 +833,7 @@ export async function importContent(group: string, cards: Card[]) {
     await db.contentMetadata.put({
       ...metadata,
       group,
-      cardOrder: cards.map((card) => card.text),
+      cardOrder: cards.map((card) => card.front),
     });
   });
 }

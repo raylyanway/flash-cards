@@ -33,22 +33,6 @@ function serializeLibraryCell(value: unknown) {
 }
 
 function serializeLibraryAnswers(value: unknown) {
-  if (typeof value === "string" && value.includes("|")) {
-    return JSON.stringify([value]);
-  }
-  if (Array.isArray(value)) {
-    const joined = value.join("|");
-    if (
-      value.some(
-        (answer) => typeof answer !== "string" || answer.includes("|"),
-      ) ||
-      joined.trimStart().startsWith("[") ||
-      joined.trimStart().startsWith("{")
-    ) {
-      return JSON.stringify(value);
-    }
-    return joined;
-  }
   return serializeLibraryCell(value);
 }
 
@@ -60,7 +44,7 @@ export function createCsvFromCards(cards: Card[]) {
     });
   }
 
-  const preferredOrder = ["text", "answers"];
+  const preferredOrder = ["front", "back"];
   const extraFields = [...fieldSet].filter(
     (key) => !preferredOrder.includes(key),
   );
@@ -72,7 +56,12 @@ export function createCsvFromCards(cards: Card[]) {
   return papaparse.unparse(
     cards.map((card) =>
       Object.fromEntries(
-        headers.map((key) => [key, serializeCellValue(card[key])]),
+        headers.map((key) => [
+          key,
+          (key === "back"
+            ? serializeLibraryAnswers(card[key])
+            : serializeCellValue(card[key])) ?? "",
+        ]),
       ),
     ),
     { columns: headers },
@@ -83,15 +72,15 @@ export function createCsvFromProgress(
   progressData: ProgressMap,
   cards: Card[],
 ) {
-  const headers = ["text", "stage", "review"];
+  const headers = ["front", "stage", "review"];
   return papaparse.unparse(
     cards.map((card) => {
-      const progressEntry = progressData[card.group ?? ""]?.[card.text] || {
+      const progressEntry = progressData[card.group ?? ""]?.[card.front] || {
         stage: 0,
         review: 0,
       };
       return {
-        text: card.text,
+        front: card.front,
         stage: progressEntry.stage,
         review: progressEntry.review,
       };
@@ -108,7 +97,7 @@ export function createCsvFromLibrary(rows: LibraryRow[]) {
     });
   }
 
-  const preferredOrder = ["group", "text", "answers", "stage", "review"];
+  const preferredOrder = ["group", "front", "back", "stage", "review"];
   const headers = [
     ...preferredOrder.filter(
       (key) => key === "stage" || key === "review" || contentFields.has(key),
@@ -126,7 +115,7 @@ export function createCsvFromLibrary(rows: LibraryRow[]) {
       return Object.fromEntries(
         headers.map((key) => [
           key,
-          (key === "answers"
+          (key === "back"
             ? serializeLibraryAnswers(row[key])
             : serializeLibraryCell(row[key])) ?? "",
         ]),
@@ -173,8 +162,8 @@ export function parseLibraryCsv(
   }
 
   const requiredHeaders = targetGroup
-    ? ["text", "answers"]
-    : ["group", "text", "answers"];
+    ? ["front", "back"]
+    : ["group", "front", "back"];
   for (const required of requiredHeaders) {
     if (!headers.includes(required)) {
       throw new Error(
@@ -199,7 +188,7 @@ export function parseLibraryCsv(
       Object.entries(rawRow).map(([key, value]) => {
         if (value === undefined || value === null) return [key, ""];
         if (
-          !["group", "text", "isBuiltIn"].includes(key) &&
+          !["group", "front", "back", "isBuiltIn"].includes(key) &&
           (value.trimStart().startsWith("{") ||
             value.trimStart().startsWith("["))
         ) {
@@ -214,36 +203,43 @@ export function parseLibraryCsv(
     ) as Record<string, unknown>;
     const group =
       targetGroup ?? (typeof row.group === "string" ? row.group : "");
-    const text = typeof row.text === "string" ? row.text : "";
-    if (!group.trim() || !text.trim()) {
-      throw new Error(`CSV row ${index + 2} must include a group and text.`);
+    const front = typeof row.front === "string" ? row.front : "";
+    if (!group.trim() || !front.trim()) {
+      throw new Error(`CSV row ${index + 2} must include a group and front.`);
     }
-    const answers =
-      typeof row.answers === "string" && row.answers.includes("|")
-        ? row.answers.split("|").map((answer) => answer.trim())
-        : row.answers;
+    const back = row.back;
+    if (typeof back !== "string" || !back.trim()) {
+      throw new Error(`CSV row ${index + 2} must include a non-empty back.`);
+    }
+    row.back = back;
+
+    const hint =
+      row.hint && typeof row.hint === "object" && !Array.isArray(row.hint)
+        ? row.hint
+        : undefined;
     if (
-      !(
-        (typeof answers === "string" && answers.trim()) ||
-        (Array.isArray(answers) &&
-          answers.length > 0 &&
-          answers.every(
-            (answer) => typeof answer === "string" && answer.trim(),
-          ))
+      hint &&
+      !Object.values(hint).every(
+        (value) => typeof value === "string" && value.trim(),
       )
     ) {
       throw new Error(
-        `CSV row ${index + 2} must include at least one non-empty answer.`,
+        `CSV row ${index + 2} has an invalid hint: values must be non-empty strings.`,
       );
     }
-    row.answers = answers;
 
-    const card: Card = { group, text };
+    const card: Card = {
+      group,
+      front,
+      back,
+      ...(hint ? ({ hint } as { hint: Record<string, string> }) : {}),
+    };
     for (const [key, value] of Object.entries(row)) {
       if (
         [
           "group",
-          "text",
+          "front",
+          "back",
           "isBuiltIn",
           "stage",
           "review",
@@ -325,7 +321,16 @@ export function parseCsv(
         continue;
       }
 
-      if (rawValue.includes("|")) {
+      if (
+        typeof rawValue === "string" &&
+        rawValue.trimStart().startsWith("{")
+      ) {
+        try {
+          record[key] = JSON.parse(rawValue) as unknown;
+        } catch {
+          record[key] = rawValue;
+        }
+      } else if (typeof rawValue === "string" && rawValue.includes("|")) {
         record[key] = rawValue
           .split("|")
           .map((part) => part)

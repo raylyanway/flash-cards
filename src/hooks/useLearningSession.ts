@@ -166,7 +166,7 @@ export function useLearningSession({
     gradingRef.current = true;
     const nextProgress = {
       ...progressRef.current[group],
-      [currentCard.text]: gradeProgress(
+      [currentCard.front]: gradeProgress(
         currentProgress,
         correct,
         Date.now(),
