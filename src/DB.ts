@@ -100,9 +100,9 @@ const BUILT_IN_CONTENT_ASSETS = Object.entries(
   .filter(([filePath]) => /\.csv(?:\.gz)?$/i.test(filePath))
   .sort(([first], [second]) => first.localeCompare(second));
 
-let builtInContentPromise:
-  | Promise<Map<string, BuiltInGroupContent>>
-  | undefined;
+type BuiltInContentPromise = Promise<Map<string, BuiltInGroupContent>>;
+
+let builtInContentPromise: BuiltInContentPromise | undefined;
 
 function toContentRecord(record: LibraryRecord): ContentRecord {
   return Object.fromEntries(

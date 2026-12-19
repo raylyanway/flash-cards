@@ -3,12 +3,7 @@ import { getContrastRatio } from "@mui/material/styles";
 import { MASTERED_STAGE } from "../utils/cardProgress";
 
 type StatusBadgeColor =
-  | "default"
-  | "primary"
-  | "secondary"
-  | "warning"
-  | "success"
-  | "error";
+  "default" | "primary" | "secondary" | "warning" | "success" | "error";
 
 export function getStageBadgeColor(stage: number): StatusBadgeColor {
   if (stage >= MASTERED_STAGE) return "success";
