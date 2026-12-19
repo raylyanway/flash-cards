@@ -407,10 +407,11 @@ describe("app screens", () => {
     expect(saveIntervals).toBeDefined();
     await act(async () => {
       saveIntervals?.click();
-      await new Promise((resolve) => setTimeout(resolve, 500));
     });
     expect(useAppStore.getState().reviewIntervals[0]).toBe(3_600_000);
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    });
     const editIntervalsAgain = Array.from(
       container.querySelectorAll("button"),
     ).find((button) => button.textContent?.includes("Edit intervals"));
@@ -418,11 +419,10 @@ describe("app screens", () => {
     const cancelIntervals = Array.from(
       document.body.querySelectorAll("button"),
     ).find((button) => button.textContent?.trim() === "Cancel");
-    await act(async () => {
-      cancelIntervals?.click();
-      await new Promise((resolve) => setTimeout(resolve, 300));
+    await act(async () => cancelIntervals?.click());
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     });
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     const reopenIntervals = Array.from(
       container.querySelectorAll("button"),
     ).find((button) => button.textContent?.includes("Edit intervals"));
@@ -433,9 +433,10 @@ describe("app screens", () => {
         ?.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
         );
-      await new Promise((resolve) => setTimeout(resolve, 300));
     });
-    expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    await vi.waitFor(() => {
+      expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    });
   });
 
   test("loads installed speech voices and shows the database reset notice", async () => {

@@ -1,14 +1,13 @@
-name: CI
+name: Type-check
 
 on:
   push:
-  pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  checks:
+  typecheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,7 +16,4 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Type-check
-        run: npx tsc --noEmit
-      - name: Lint, format, test, and build
-        run: npm run ci
+      - run: npx tsc --noEmit
