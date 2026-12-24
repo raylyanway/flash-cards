@@ -154,6 +154,7 @@ describe("app screens", () => {
 
   test("home screen opens the course picker and handles an empty selection", async () => {
     await renderRoute("/");
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
 
     expect(container.textContent).toContain("Study overview");
     expect(container.textContent).toContain("No courses selected.");
@@ -253,6 +254,7 @@ describe("app screens", () => {
     await act(async () => applyCourses?.click());
     expect(useAppStore.getState().selectedCourseIds).toEqual(["civics"]);
     expect(container.textContent).toContain("Civics");
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
 
     const startLearning = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent?.includes("Start learning"),
@@ -264,8 +266,10 @@ describe("app screens", () => {
     });
     expect(loadLearningGroups).toHaveBeenCalledWith(["civics"]);
     expect(container.textContent).toContain("Unable to load selected groups");
-    useAppStore.setState({
-      loadLearningGroups: originalLoadLearningGroups,
+    await act(async () => {
+      useAppStore.setState({
+        loadLearningGroups: originalLoadLearningGroups,
+      });
     });
   });
 
@@ -311,6 +315,7 @@ describe("app screens", () => {
 
     try {
       await renderRoute("/");
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 50)));
       await act(async () => {
         window.dispatchEvent(new Event("scroll"));
       });
@@ -591,9 +596,11 @@ describe("app screens", () => {
     expect(settingsItem).toBeDefined();
     await act(async () => asHTMLElement(settingsItem)?.click());
 
-    useAppStore.setState({
-      currentCard: { front: "previous", back: "stale" },
-      learningSessionReady: true,
+    await act(async () => {
+      useAppStore.setState({
+        currentCard: { front: "previous", back: "stale" },
+        learningSessionReady: true,
+      });
     });
     const startLearning = Array.from(container.querySelectorAll("button")).find(
       (button) => button.textContent?.includes("Start learning"),
@@ -626,15 +633,17 @@ describe("app screens", () => {
     expect(container.textContent).toContain("No cards yet");
     expect(container.textContent).toContain("No cards in selected courses");
 
-    useAppStore.setState({
-      learningSessionReady: true,
-      cards: [{ group: "civics", front: "question", back: "answer" }],
-      currentCard: null,
-      progress: {
-        civics: {
-          question: { stage: MASTERED_STAGE, review: Date.now() },
+    await act(async () => {
+      useAppStore.setState({
+        learningSessionReady: true,
+        cards: [{ group: "civics", front: "question", back: "answer" }],
+        currentCard: null,
+        progress: {
+          civics: {
+            question: { stage: MASTERED_STAGE, review: Date.now() },
+          },
         },
-      },
+      });
     });
     await renderRoute("/learn");
     expect(container.textContent).toContain("Great job!");
@@ -883,7 +892,7 @@ describe("app screens", () => {
       await new Promise((resolve) => setTimeout(resolve, 100));
     });
     expect(container.textContent).toContain("world");
-    useAppStore.setState({ currentGroup: "Personal" });
+    await act(async () => useAppStore.setState({ currentGroup: "Personal" }));
 
     await setFieldValue("Search cards", "not present");
     expect(container.textContent).toContain("No cards match your search.");

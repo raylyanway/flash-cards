@@ -120,7 +120,7 @@ describe("app startup", () => {
     expect(container.textContent).toContain("hello");
 
     window.matchMedia = vi.fn().mockReturnValue({ matches: true });
-    useAppStore.setState({ theme: "system" });
+    act(() => useAppStore.setState({ theme: "system" }));
     await act(async () => root.render(<AppLoader />));
     expect(container.querySelector('[role="status"]')).not.toBeNull();
   });
