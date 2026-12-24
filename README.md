@@ -50,10 +50,9 @@ Unassigned groups appear in **My Groups**. Custom courses can be edited or delet
 - [ ] fix build warning in terminal
 - [ ] speed up app load
 - [ ] save app version in local storage
-and if user refreshes the page notify them 
-that they need to delete db and save progress 
-if needed 
+      and if user refreshes the page notify them
+      that they need to delete db and save progress
+      if needed
 - [ ] upload mp3 audio for cards
-- [ ] create reading cards, no back, 
-no good / bad answer buttons, only next button 
-
+- [ ] create reading cards, no back,
+      no good / bad answer buttons, only next button
