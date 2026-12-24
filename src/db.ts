@@ -57,6 +57,11 @@ export const BUILT_IN_COURSES: readonly BuiltInCourse[] = [
     name: "Romanian",
     files: ["romanian"],
   },
+  {
+    id: "english",
+    name: "English",
+    files: ["english"],
+  },
 ];
 
 export function getBuiltInCourseIdForGroup(

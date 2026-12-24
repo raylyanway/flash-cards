@@ -1,0 +1,33 @@
+group,front,back,hint
+Key Vocabulary,coworker,коллега
+Key Vocabulary,report,отчёт
+Key Vocabulary,deadline,срок сдачи
+Key Vocabulary,to check,проверить
+Key Vocabulary,data,данные
+Key Vocabulary,pretty good,довольно хорошо
+Key Vocabulary,almost,почти
+Key Vocabulary,Can you help me with...?,Можешь помочь мне с...?
+Short Phrases,Good morning!,Доброе утро!
+Short Phrases,How are you today?,Как ты сегодня?
+Short Phrases,I'm doing well thanks,У меня всё хорошо спасибо
+Short Phrases,How about you?,А у тебя?
+Short Phrases,Did you finish the report?,Ты закончил отчёт?
+Short Phrases,I need to check a few numbers,Мне нужно проверить несколько цифр
+Short Phrases,Sure no problem,Конечно без проблем
+Grammar Notes,"Present Simple for routines & facts","Используем Present Simple для регулярных действий и фактов,"I work / She works"
+Grammar Notes,"Past Simple for finished actions","Past Simple для завершённых действий в прошлом. Пример: ""Did you finish...?"" → ""I finished it yesterday.""","Did + V1 в вопросах"
+Grammar Notes,"Can you + verb...? for polite requests","""Can you help me...?"" — вежливая просьба. Ответ: Sure / Of course / No problem.","Более мягко чем ""Help me!"""
+Dialogue Lines,Good morning Sam! How are you today?,Доброе утро Сэм! Как дела сегодня?,"Алекс приветствует Сэма"
+Dialogue Lines,Morning Alex! I'm doing well thanks. How about you?,Утро Алекс! У меня всё хорошо спасибо. А у тебя?,"Сэм отвечает и спрашивает в ответ"
+Dialogue Lines,Pretty good. Did you finish the report?,Довольно хорошо. Ты закончил отчёт?,"Алекс переходит к работе"
+Dialogue Lines,Almost. I need to check a few numbers. Can you help me with the data?,Почти. Мне нужно проверить несколько цифр. Можешь помочь мне с данными?,"Сэм просит помощи"
+Dialogue Lines,Sure no problem. Let's look at it together after the meeting.,Конечно без проблем. Давай посмотрим вместе после совещания.,"Алекс соглашается"
+Full Conversation,"Alex: Good morning Sam! How are you today?
+Sam: Morning Alex! I'm doing well thanks. How about you?
+Alex: Pretty good. Did you finish the report?
+Sam: Almost. I need to check a few numbers. Can you help me with the data?
+Alex: Sure no problem. Let's look at it together after the meeting.","Алекс: Доброе утро Сэм! Как дела сегодня?
+Сэм: Утро Алекс! У меня всё хорошо спасибо. А у тебя?
+Алекс: Довольно хорошо. Ты закончил отчёт?
+Сэм: Почти. Мне нужно проверить несколько цифр. Можешь помочь мне с данными?
+Алекс: Конечно без проблем. Давай посмотрим вместе после совещания.","Полный диалог — потренируйся воспроизвести целиком"
