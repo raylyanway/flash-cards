@@ -16,18 +16,87 @@ Short Phrases,I need to check a few numbers,Мне нужно проверить
 Short Phrases,Sure no problem,Конечно без проблем
 Grammar Notes,"Present Simple for routines & facts","Используем Present Simple для регулярных действий и фактов,"I work / She works"
 Grammar Notes,"Past Simple for finished actions","Past Simple для завершённых действий в прошлом. Пример: ""Did you finish...?"" → ""I finished it yesterday.""","Did + V1 в вопросах"
-Grammar Notes,"Can you + verb...? for polite requests","""Can you help me...?"" — вежливая просьба. Ответ: Sure / Of course / No problem.","Более мягко чем ""Help me!"""
-Dialogue Lines,Good morning Sam! How are you today?,Доброе утро Сэм! Как дела сегодня?,"Алекс приветствует Сэма"
-Dialogue Lines,Morning Alex! I'm doing well thanks. How about you?,Утро Алекс! У меня всё хорошо спасибо. А у тебя?,"Сэм отвечает и спрашивает в ответ"
-Dialogue Lines,Pretty good. Did you finish the report?,Довольно хорошо. Ты закончил отчёт?,"Алекс переходит к работе"
-Dialogue Lines,Almost. I need to check a few numbers. Can you help me with the data?,Почти. Мне нужно проверить несколько цифр. Можешь помочь мне с данными?,"Сэм просит помощи"
-Dialogue Lines,Sure no problem. Let's look at it together after the meeting.,Конечно без проблем. Давай посмотрим вместе после совещания.,"Алекс соглашается"
+Grammar Notes,"Can you + verb...? for polite requests","""Can you help me...?"" — вежливая просьба. Ответ: Sure / Of course / No problem."
+Dialogue Lines,Good morning Sam! How are you today?,Доброе утро Сэм! Как дела сегодня?
+Dialogue Lines,Morning Alex! I'm doing well thanks. How about you?,Утро Алекс! У меня всё хорошо спасибо. А у тебя?
+Dialogue Lines,Pretty good. Did you finish the report?,Довольно хорошо. Ты закончил отчёт?
+Dialogue Lines,Almost. I need to check a few numbers. Can you help me with the data?,Почти. Мне нужно проверить несколько цифр. Можешь помочь мне с данными?
+Dialogue Lines,Sure no problem. Let's look at it together after the meeting.,Конечно без проблем. Давай посмотрим вместе после совещания.
 Full Conversation,"Alex: Good morning Sam! How are you today?
 Sam: Morning Alex! I'm doing well thanks. How about you?
 Alex: Pretty good. Did you finish the report?
 Sam: Almost. I need to check a few numbers. Can you help me with the data?
-Alex: Sure no problem. Let's look at it together after the meeting.","Алекс: Доброе утро Сэм! Как дела сегодня?
+Alex: Sure no problem. Let's look at it together after the meeting.",
+"Алекс: Доброе утро Сэм! Как дела сегодня?
 Сэм: Утро Алекс! У меня всё хорошо спасибо. А у тебя?
 Алекс: Довольно хорошо. Ты закончил отчёт?
 Сэм: Почти. Мне нужно проверить несколько цифр. Можешь помочь мне с данными?
-Алекс: Конечно без проблем. Давай посмотрим вместе после совещания.","Полный диалог — потренируйся воспроизвести целиком"
+Алекс: Конечно без проблем. Давай посмотрим вместе после совещания."
+
+Key Vocabulary,coworker,коллега
+Key Vocabulary,quarterly report,квартальный отчёт
+Key Vocabulary,deadline,крайний срок
+Key Vocabulary,to double-check,перепроверить
+Key Vocabulary,figures,цифры / показатели
+Key Vocabulary,all things considered,в целом / учитывая всё
+Key Vocabulary,to wrap up,завершить / закончить
+Key Vocabulary,Would you mind helping me...,Не мог бы ты помочь мне...
+Short Phrases,Morning Sam How’s it going,Доброе утро Сэм Как дела
+Short Phrases,Not too bad thanks You,Неплохо спасибо А ты
+Short Phrases,Pretty good all things considered,Довольно хорошо учитывая всё
+Short Phrases,Did you manage to wrap up the quarterly report,Тебе удалось завершить квартальный отчёт
+Short Phrases,Almost there I still need to double-check a couple of figures,Почти готово Мне ещё нужно перепроверить пару цифр
+Short Phrases,Would you mind helping me go over the data later,Не мог бы ты помочь мне просмотреть данные позже
+Short Phrases,Sure no problem at all We can sit down after the stand-up,Конечно без проблем Мы можем сесть после стендапа
+Grammar Notes,Present Perfect for recent unfinished actions,"Present Perfect (have/has + V3) для недавних или незавершённых действий. Пример: ""I’ve been working on the report."""
+Grammar Notes,Would you mind + -ing for polite requests,"""Would you mind helping...?"" — очень вежливая просьба (вежливее чем Can you...)."
+Grammar Notes,Phrasal verbs in workplace English,"wrap up = завершить; go over = просмотреть / обсудить; sit down = сесть и обсудить"
+Dialogue Lines,Morning Sam How’s it going,Доброе утро Сэм Как дела
+Dialogue Lines,Not too bad thanks You,Неплохо спасибо А ты
+Dialogue Lines,Pretty good all things considered Did you manage to wrap up the quarterly report,Довольно хорошо учитывая всё Тебе удалось завершить квартальный отчёт
+Dialogue Lines,Almost there I still need to double-check a couple of figures Would you mind helping me go over the data later,Почти готово Мне ещё нужно перепроверить пару цифр Не мог бы ты помочь мне просмотреть данные позже
+Dialogue Lines,Sure no problem at all We can sit down after the stand-up and review it together,Конечно без проблем Мы можем сесть после стендапа и вместе всё просмотреть
+Full Conversation,"Alex: Morning, Sam. How’s it going?
+Sam: Not too bad, thanks. You?
+Alex: Pretty good, all things considered. Did you manage to wrap up the quarterly report?
+Sam: Almost there. I still need to double-check a couple of figures. Would you mind helping me go over the data later?
+Alex: Sure, no problem at all. We can sit down after the stand-up and review it together.","Алекс: Доброе утро, Сэм. Как дела?
+Сэм: Неплохо, спасибо. А ты?
+Алекс: Довольно хорошо, учитывая всё. Тебе удалось завершить квартальный отчёт?
+Сэм: Почти готово. Мне ещё нужно перепроверить пару цифр. Не мог бы ты помочь мне просмотреть данные позже?
+Алекс: Конечно, без проблем. Мы можем сесть после стендапа и вместе всё просмотреть."
+
+Key Vocabulary,colleague,коллега (более формально чем coworker)
+Key Vocabulary,quarterly report,квартальный отчёт
+Key Vocabulary,to finalize,завершить / довести до конца
+Key Vocabulary,to cross-check,перекрёстно проверить
+Key Vocabulary,figures / numbers,цифры / показатели
+Key Vocabulary,all things considered,учитывая все обстоятельства
+Key Vocabulary,to wrap something up,завершить что-то
+Key Vocabulary,Would you be willing to...,Не согласился бы ты...
+Key Vocabulary,stand-up / daily stand-up,ежедневная планёрка (стендап)
+Key Vocabulary,to go over something,просмотреть / разобрать что-то
+Short Phrases,Morning Sam How’s everything going,Доброе утро Сэм Как всё идёт
+Short Phrases,Not too bad thanks Yourself,Неплохо спасибо А у тебя
+Short Phrases,Pretty solid all things considered,В целом довольно неплохо
+Short Phrases,Did you manage to finalize the quarterly report,Тебе удалось завершить квартальный отчёт
+Short Phrases,Almost I still need to cross-check a few of the figures,Почти Мне ещё нужно перекрёстно проверить несколько цифр
+Short Phrases,Would you be willing to help me go over the data later this morning,Не согласился бы ты помочь мне просмотреть данные сегодня утром
+Short Phrases,Absolutely no problem We can sit down right after the stand-up,Абсолютно без проблем Мы можем сесть сразу после стендапа
+Grammar Notes,Would you be willing to + infinitive,"Очень вежливая и чуть более формальная просьба. Звучит мягче и профессиональнее чем ""Can you..."" или ""Would you mind..."""
+Grammar Notes,Present Perfect vs Past Simple in workplace updates,"“Did you manage to finalize…?” (Past Simple) vs “I’ve been finalizing…” (Present Perfect Continuous) — первое спрашивает о результате, второе подчёркивает процесс"
+Grammar Notes,Hedging and soft language,"“Pretty solid”, “all things considered”, “a few of the figures” — смягчают высказывание и звучат естественно в офисе"
+Dialogue Lines,Morning Sam How’s everything going,Доброе утро Сэм Как всё идёт
+Dialogue Lines,Not too bad thanks Yourself,Неплохо спасибо А у тебя
+Dialogue Lines,Pretty solid all things considered Did you manage to finalize the quarterly report,В целом довольно неплохо Тебе удалось завершить квартальный отчёт
+Dialogue Lines,Almost I still need to cross-check a few of the figures Would you be willing to help me go over the data later this morning,Почти Мне ещё нужно перекрёстно проверить несколько цифр Не согласился бы ты помочь мне просмотреть данные сегодня утром
+Dialogue Lines,Absolutely no problem We can sit down right after the stand-up and go through it together,Абсолютно без проблем Мы можем сесть сразу после стендапа и вместе всё разобрать
+Full Conversation,"Alex: Morning, Sam. How’s everything going?
+Sam: Not too bad, thanks. Yourself?
+Alex: Pretty solid, all things considered. Did you manage to finalize the quarterly report?
+Sam: Almost. I still need to cross-check a few of the figures. Would you be willing to help me go over the data later this morning?
+Alex: Absolutely, no problem. We can sit down right after the stand-up and go through it together.","Алекс: Доброе утро, Сэм. Как всё идёт?
+Сэм: Неплохо, спасибо. А у тебя?
+Алекс: В целом довольно неплохо. Тебе удалось завершить квартальный отчёт?
+Сэм: Почти. Мне ещё нужно перекрёстно проверить несколько цифр. Не согласился бы ты помочь мне просмотреть данные сегодня утром?
+Алекс: Абсолютно, без проблем. Мы можем сесть сразу после стендапа и вместе всё разобрать."
