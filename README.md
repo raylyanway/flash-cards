@@ -49,6 +49,7 @@ Unassigned groups appear in **My Groups**. Custom courses can be edited or delet
 - [ ] check is it possible to hide browser's controls while see the app
 - [ ] fix build warning in terminal
 - [ ] speed up app load
+- [ ] make card series to not mix up sequence of the cards (dialog, rules, phrases)
 - [ ] if hint just simple row show it in the middle aligned with whole front text horizontally
 - [ ] save app version in local storage
       and if user refreshes the page notify them
